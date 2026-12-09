@@ -1,0 +1,162 @@
+// NetStock data model.
+// Enum values mirror packages/shared/src/enums.ts.
+
+generator client {
+  provider     = "prisma-client"
+  output       = "../src/generated/prisma"
+  moduleFormat = "esm"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum Role {
+  ADMIN
+  TECHNICIAN
+}
+
+enum DeviceType {
+  ONU
+  ROUTER
+  OTHER
+}
+
+enum DeviceStatus {
+  RECOVERED
+  DAMAGED
+  NO_POWER
+  NEEDS_NETINSTALL
+  E_WASTE
+}
+
+enum CaptureSource {
+  BARCODE
+  MANUAL
+  AI_VISION
+  AGENT
+}
+
+enum EventType {
+  CREATED
+  STATUS_CHANGED
+  UPDATED
+  RESCANNED
+}
+
+model Branch {
+  id        String   @id @default(cuid())
+  name      String   @unique
+  code      String   @unique
+  active    Boolean  @default(true)
+  users     User[]
+  devices   Device[]
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+}
+
+model User {
+  id            String         @id @default(cuid())
+  username      String         @unique
+  name          String
+  passwordHash  String
+  role          Role           @default(TECHNICIAN)
+  active        Boolean        @default(true)
+  branchId      String?
+  branch        Branch?        @relation(fields: [branchId], references: [id])
+  devices       Device[]       @relation("DeviceCreatedBy")
+  events        DeviceEvent[]
+  refreshTokens RefreshToken[]
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+}
+
+model RefreshToken {
+  id        String    @id @default(cuid())
+  userId    String
+  user      User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  tokenHash String    @unique
+  expiresAt DateTime
+  revokedAt DateTime?
+  createdAt DateTime  @default(now())
+
+  @@index([userId])
+}
+
+/// Brand catalog. New brands are added from the admin panel, not in code.
+model Brand {
+  id            String        @id @default(cuid())
+  name          String        @unique
+  /// Optional regex used to flag serials that do not look right for this brand.
+  serialPattern String?
+  active        Boolean       @default(true)
+  models        DeviceModel[]
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
+}
+
+model DeviceModel {
+  id        String     @id @default(cuid())
+  brandId   String
+  brand     Brand      @relation(fields: [brandId], references: [id])
+  name      String
+  type      DeviceType
+  /// Other names for this model, e.g. "RBLHG-5nD" as reported by RouterOS for "LHG 5".
+  aliases   String[]   @default([])
+  active    Boolean    @default(true)
+  devices   Device[]
+  createdAt DateTime   @default(now())
+  updatedAt DateTime   @updatedAt
+
+  @@unique([brandId, name])
+}
+
+model Device {
+  id          String        @id @default(cuid())
+  /// S/N printed on the label (or read from /system routerboard). Normalized to uppercase.
+  serial      String        @unique
+  /// Canonical AA:BB:CC:DD:EE:FF. Not unique: a misread label must not block a capture.
+  mac         String?
+  gponSn      String?
+  /// Any other identifier on the label, e.g. { "Device ID": "..." }.
+  extraIds    Json?
+  modelId     String
+  model       DeviceModel   @relation(fields: [modelId], references: [id])
+  status      DeviceStatus
+  notes       String?
+  photoKey    String?
+  source      CaptureSource
+  branchId    String
+  branch      Branch        @relation(fields: [branchId], references: [id])
+  createdById String?
+  createdBy   User?         @relation("DeviceCreatedBy", fields: [createdById], references: [id])
+  events      DeviceEvent[]
+  createdAt   DateTime      @default(now())
+  updatedAt   DateTime      @updatedAt
+
+  @@index([mac])
+  @@index([gponSn])
+  @@index([status])
+  @@index([modelId])
+  @@index([branchId, createdAt])
+}
+
+/// Audit trail: who did what to a device, and when.
+model DeviceEvent {
+  id          String        @id @default(cuid())
+  deviceId    String
+  device      Device        @relation(fields: [deviceId], references: [id], onDelete: Cascade)
+  type        EventType
+  fromStatus  DeviceStatus?
+  toStatus    DeviceStatus?
+  /// Field diff: { field: [before, after] }
+  changes     Json?
+  notes       String?
+  actorUserId String?
+  actor       User?         @relation(fields: [actorUserId], references: [id])
+  /// Non-user actors, e.g. "agent:LMM" (phase 3).
+  actorLabel  String?
+  createdAt   DateTime      @default(now())
+
+  @@index([deviceId, createdAt])
+}
