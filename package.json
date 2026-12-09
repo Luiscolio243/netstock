@@ -1,0 +1,40 @@
+{
+  "name": "netstock",
+  "version": "0.1.0",
+  "private": true,
+  "description": "Inventory system for ISP network equipment (ONUs and MikroTik) in a repair/recovery workshop",
+  "type": "module",
+  "workspaces": [
+    "packages/*",
+    "apps/*"
+  ],
+  "engines": {
+    "node": ">=22.22"
+  },
+  "scripts": {
+    "postinstall": "npm run build -w @netstock/shared",
+    "dev": "concurrently -k -n shared,api,web -c gray,blue,magenta \"npm:dev -w @netstock/shared\" \"npm:dev -w @netstock/api\" \"npm:dev -w @netstock/web\"",
+    "build": "npm run build -w @netstock/shared && npm run build -w @netstock/api && npm run build -w @netstock/web",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier --write .",
+    "format:check": "prettier --check .",
+    "typecheck": "npm run typecheck --workspaces --if-present",
+    "test": "npm run test --workspaces --if-present",
+    "db:up": "docker compose up -d db",
+    "db:migrate": "npm run prisma:migrate -w @netstock/api",
+    "db:seed": "npm run prisma:seed -w @netstock/api",
+    "db:studio": "npm run prisma:studio -w @netstock/api"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.0",
+    "concurrently": "^9.2.0",
+    "eslint": "^10.0.0",
+    "eslint-config-prettier": "^10.1.0",
+    "globals": "^16.0.0",
+    "prettier": "^3.6.0",
+    "typescript": "~6.0.2",
+    "typescript-eslint": "^8.75.0",
+    "vitest": "^4.1.2"
+  }
+}

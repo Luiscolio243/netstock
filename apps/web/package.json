@@ -1,0 +1,41 @@
+{
+  "name": "@netstock/web",
+  "version": "0.1.0",
+  "private": true,
+  "description": "NetStock PWA (React + Vite + Tailwind)",
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc --noEmit && vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "icons": "pwa-assets-generator"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^7.0.12",
+    "@netstock/shared": "*",
+    "@tanstack/react-query": "^5.108.7",
+    "barcode-detector": "^3.2.5",
+    "lucide-react": "^1.89.0",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "react-hook-form": "^7.93.0",
+    "react-router": "^8.5.3",
+    "sonner": "^2.0.8",
+    "zod": "^4.6.7",
+    "zxing-wasm": "^3.1.8"
+  },
+  "devDependencies": {
+    "@tailwindcss/vite": "^4.3.5",
+    "@types/react": "^19.2.0",
+    "@types/react-dom": "^19.2.0",
+    "@vite-pwa/assets-generator": "^1.0.0",
+    "@vitejs/plugin-react": "^6.3.1",
+    "tailwindcss": "^4.3.5",
+    "vite": "^8.4.2",
+    "vite-plugin-pwa": "^2.0.0",
+    "vitest": "^4.1.2",
+    "workbox-window": "^7.4.1"
+  }
+}

@@ -1,0 +1,34 @@
+# Dependencies
+node_modules/
+
+# Builds
+dist/
+build/
+dev-dist/
+*.tsbuildinfo
+coverage/
+
+# Env & secrets — never commit real keys
+.env
+.env.*
+!.env.example
+
+# Prisma generated client
+apps/api/src/generated/
+
+# Local uploads (device photos)
+uploads/
+
+# Python agent
+__pycache__/
+*.pyc
+.venv/
+agent/*.xlsx
+
+# OS / editors
+.DS_Store
+Thumbs.db
+.vscode/*
+!.vscode/extensions.json
+.idea/
+*.log
