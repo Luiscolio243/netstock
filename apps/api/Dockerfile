@@ -16,7 +16,9 @@ RUN npm ci --workspace @netstock/api --workspace @netstock/shared --include-work
  && npm rebuild argon2 @prisma/engines
 COPY packages/shared packages/shared
 COPY apps/api apps/api
-RUN npm run build -w @netstock/shared \
+# `prisma generate` reads prisma.config.ts, which requires DATABASE_URL even though it never connects.
+RUN export DATABASE_URL=postgresql://build:build@localhost:5432/build \
+ && npm run build -w @netstock/shared \
  && npm run build -w @netstock/api \
  && npm prune --omit=dev --workspace @netstock/api --workspace @netstock/shared
 

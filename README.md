@@ -37,7 +37,7 @@ cp .env.example .env        # y llena JWT_ACCESS_SECRET, POSTGRES_PASSWORD y SEE
 
 ```bash
 docker compose up -d --build
-# Web: http://localhost:8080   ·  API docs: http://localhost:8080/api/docs
+# Web: http://localhost:8088   ·  API docs: http://localhost:8088/api/docs
 ```
 
 **Opción B — modo desarrollo** (hot reload):
@@ -49,6 +49,19 @@ npm run db:migrate     # aplica migraciones
 npm run db:seed        # sucursal Los Mochis, catálogo inicial y usuario admin
 npm run dev            # API :3000 + Web :5173
 ```
+
+## Probar en el celular
+
+La cámara del navegador solo funciona con **HTTPS**. Con la app corriendo en Docker, abre un túnel temporal gratuito de Cloudflare (no requiere cuenta):
+
+```bash
+winget install --id Cloudflare.cloudflared
+cloudflared tunnel --url http://localhost:8088
+```
+
+Abre en el celular la URL `https://….trycloudflare.com` que imprime, inicia sesión y usa **Agregar a pantalla de inicio** para instalar la PWA. La URL es pública mientras el túnel esté abierto (protegida por el login); ciérralo con `Ctrl+C` al terminar.
+
+> Puertos usados: web `8088`, PostgreSQL `5433` (para no chocar con un PostgreSQL instalado en Windows en `5432`).
 
 ## Scripts
 
