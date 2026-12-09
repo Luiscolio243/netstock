@@ -33,8 +33,16 @@ export interface DeviceFilters {
   q?: string;
   status?: DeviceStatus | '';
   brandId?: string;
+  branchId?: string;
+  /** Calendar days (YYYY-MM-DD) in the device's local time zone. */
+  from?: string;
+  to?: string;
   page?: number;
 }
+
+/** Turns local calendar days into an inclusive [start of day, end of day] ISO range. */
+const dayStart = (day?: string) => (day ? new Date(`${day}T00:00:00`).toISOString() : undefined);
+const dayEnd = (day?: string) => (day ? new Date(`${day}T23:59:59.999`).toISOString() : undefined);
 
 // ---------- Catalog ----------
 
@@ -119,7 +127,13 @@ export const useDevices = (filters: DeviceFilters) =>
     queryKey: keys.devices(filters),
     queryFn: () =>
       api<Paginated<DeviceDto>>('/devices', {
-        query: { ...filters, page: filters.page ?? 1, pageSize: 20 },
+        query: {
+          ...filters,
+          from: dayStart(filters.from),
+          to: dayEnd(filters.to),
+          page: filters.page ?? 1,
+          pageSize: 20,
+        },
       }),
     placeholderData: keepPreviousData,
   });

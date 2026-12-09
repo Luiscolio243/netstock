@@ -86,8 +86,12 @@ describe('DevicesService', () => {
       expect(result.serial).toBe('HCE081234ABC');
     });
 
-    it('rejects a duplicated serial with 409 DEVICE_EXISTS and the existing id', async () => {
-      prisma.device.findUnique.mockResolvedValueOnce({ id: 'existing-id' });
+    it('rejects a duplicated serial with 409 DEVICE_EXISTS and the existing device', async () => {
+      prisma.device.findUnique.mockResolvedValueOnce({
+        ...baseDevice,
+        id: 'existing-id',
+        status: 'RECOVERED',
+      });
 
       const error = await service.create(input, actor).catch((e: unknown) => e);
 
@@ -95,6 +99,12 @@ describe('DevicesService', () => {
       expect((error as ConflictException).getResponse()).toMatchObject({
         code: 'DEVICE_EXISTS',
         deviceId: 'existing-id',
+        device: {
+          id: 'existing-id',
+          serial: 'HCE081234ABC',
+          status: 'RECOVERED',
+          branch: { name: 'Los Mochis' },
+        },
       });
       expect(prisma.device.create).not.toHaveBeenCalled();
     });
@@ -128,6 +138,23 @@ describe('DevicesService', () => {
         toStatus: 'RECOVERED',
         notes: 'Netinstall OK',
       });
+    });
+
+    it('keeps a device in its current branch even if that branch was deactivated', async () => {
+      prisma.device.findUnique.mockResolvedValueOnce(baseDevice).mockResolvedValueOnce(baseDevice);
+
+      await service.update('dev-1', { branchId: baseDevice.branchId, notes: 'Revisado' }, actor);
+
+      expect(prisma.branch.findUnique).not.toHaveBeenCalled();
+      expect(prisma.device.update).toHaveBeenCalled();
+    });
+
+    it('rejects moving a device to a deactivated branch', async () => {
+      prisma.device.findUnique.mockResolvedValueOnce(baseDevice);
+      prisma.branch.findUnique.mockResolvedValueOnce({ id: 'branch-2', name: 'Topolobampo', active: false });
+
+      await expect(service.update('dev-1', { branchId: 'branch-2' }, actor)).rejects.toThrow('desactivada');
+      expect(prisma.device.update).not.toHaveBeenCalled();
     });
 
     it('records an UPDATED event with a field diff when only data changes', async () => {

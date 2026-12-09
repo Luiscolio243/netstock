@@ -27,7 +27,7 @@ export function NewDevicePage() {
     } catch (err) {
       if (err instanceof ApiError && err.code === 'DEVICE_EXISTS' && err.body.deviceId) {
         toast.info(err.message, { description: 'Mostrando el registro existente' });
-        navigate(`/devices/${err.body.deviceId}`, { replace: true });
+        navigate(`/devices/${err.body.deviceId}`, { replace: true, state: { fromScan: true } });
         return;
       }
       toast.error(err instanceof ApiError ? err.message : 'No se pudo guardar el equipo');

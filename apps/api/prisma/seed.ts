@@ -56,29 +56,63 @@ async function main(): Promise<void> {
     }
     console.log(`✔ Catalog: ${CATALOG.map((c) => c.brand).join(', ')}`);
 
-    const username = (process.env.SEED_ADMIN_USERNAME ?? 'admin').trim().toLowerCase();
-    const existing = await prisma.user.findUnique({ where: { username } });
-    if (existing) {
-      console.log(`✔ Admin "${username}" already exists (left untouched)`);
-    } else {
-      const password = process.env.SEED_ADMIN_PASSWORD ?? '';
-      if (password.length < 8) {
-        throw new Error('SEED_ADMIN_PASSWORD must be set (min. 8 characters) to create the first admin');
-      }
-      await prisma.user.create({
-        data: {
-          username,
-          name: process.env.SEED_ADMIN_NAME ?? 'Administrador',
-          role: 'ADMIN',
-          branchId: branch.id,
-          passwordHash: await hashPassword(password),
-        },
-      });
-      console.log(`✔ Admin "${username}" created`);
-    }
+    await ensureUser(prisma, {
+      role: 'ADMIN',
+      username: process.env.SEED_ADMIN_USERNAME ?? 'admin',
+      name: process.env.SEED_ADMIN_NAME ?? 'Administrador',
+      password: process.env.SEED_ADMIN_PASSWORD,
+      branchId: branch.id,
+      required: true,
+    });
+    // Optional test technician: skipped when SEED_TECH_PASSWORD is empty (e.g. in production).
+    await ensureUser(prisma, {
+      role: 'TECHNICIAN',
+      username: process.env.SEED_TECH_USERNAME ?? 'tecnico',
+      name: process.env.SEED_TECH_NAME ?? 'Técnico de prueba',
+      password: process.env.SEED_TECH_PASSWORD,
+      branchId: branch.id,
+      required: false,
+    });
   } finally {
     await prisma.$disconnect();
   }
+}
+
+interface SeedUser {
+  role: 'ADMIN' | 'TECHNICIAN';
+  username: string;
+  name: string;
+  password: string | undefined;
+  branchId: string;
+  /** Required users make the seed fail when their password is missing. */
+  required: boolean;
+}
+
+/** Creates the user only if the username is free; never overwrites an existing account. */
+async function ensureUser(prisma: PrismaClient, user: SeedUser): Promise<void> {
+  const username = user.username.trim().toLowerCase();
+  const label = user.role === 'ADMIN' ? 'Admin' : 'Technician';
+  if (await prisma.user.findUnique({ where: { username } })) {
+    console.log(`✔ ${label} "${username}" already exists (left untouched)`);
+    return;
+  }
+  const password = user.password ?? '';
+  if (password.length < 8) {
+    if (user.required)
+      throw new Error(`Password for ${label.toLowerCase()} "${username}" must be set (min. 8 characters)`);
+    console.log(`- ${label} skipped (no password configured)`);
+    return;
+  }
+  await prisma.user.create({
+    data: {
+      username,
+      name: user.name,
+      role: user.role,
+      branchId: user.branchId,
+      passwordHash: await hashPassword(password),
+    },
+  });
+  console.log(`✔ ${label} "${username}" created`);
 }
 
 main().catch((err: unknown) => {

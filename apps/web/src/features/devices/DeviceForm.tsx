@@ -11,7 +11,8 @@ import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StatusPicker } from '../../components/StatusPicker';
 import { Button, Card, Field, Input, Select, Spinner, Textarea } from '../../components/ui';
-import { useBrands } from '../../lib/queries';
+import { useAuth } from '../../lib/auth';
+import { useBranches, useBrands } from '../../lib/queries';
 
 export interface DeviceFormValues extends CreateDeviceData {
   photo: File | null;
@@ -29,6 +30,8 @@ type ExtraRow = { key: string; value: string };
 
 export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }: Props) {
   const { data: brands, isLoading } = useBrands();
+  const { data: branches } = useBranches();
+  const { user } = useAuth();
   const initialBrandId = useMemo(
     () => brands?.find((b) => b.models.some((m) => m.id === initial.modelId))?.id ?? '',
     [brands, initial.modelId],
@@ -60,8 +63,16 @@ export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }
       source: 'MANUAL',
       ...initial,
       modelId: initial.modelId ?? '',
+      branchId: initial.branchId ?? user?.branchId ?? '',
     },
   });
+
+  // Users without a branch get the first active one preselected once the list arrives.
+  const branchValue = watch('branchId');
+  useEffect(() => {
+    const first = branches?.find((b) => b.active);
+    if (!branchValue && first) setValue('branchId', first.id);
+  }, [branches, branchValue, setValue]);
 
   const brand = brands?.find((b) => b.id === brandId);
   const serial = watch('serial');
@@ -204,6 +215,17 @@ export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }
       </Card>
 
       <Card className="space-y-3">
+        <Field label="Sucursal" htmlFor="branchId">
+          <Select id="branchId" {...register('branchId')}>
+            {branches
+              ?.filter((b) => b.active || b.id === branchValue)
+              .map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.active ? b.name : `${b.name} (inactiva)`}
+                </option>
+              ))}
+          </Select>
+        </Field>
         <Field label="Estado" error={errors.status && 'Elige un estado'}>
           <Controller
             control={control}

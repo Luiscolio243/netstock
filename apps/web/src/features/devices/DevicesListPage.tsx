@@ -4,7 +4,7 @@ import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
 import { Button, EmptyState, Input, PageHeader, Select, Spinner, StatusBadge } from '../../components/ui';
 import { formatDate } from '../../lib/format';
-import { useBrands, useDevices } from '../../lib/queries';
+import { useBranches, useBrands, useDevices } from '../../lib/queries';
 
 export function DevicesListPage() {
   const [params, setParams] = useSearchParams();
@@ -12,10 +12,14 @@ export function DevicesListPage() {
     q: params.get('q') ?? '',
     status: (params.get('status') ?? '') as DeviceStatus | '',
     brandId: params.get('brandId') ?? '',
+    branchId: params.get('branchId') ?? '',
+    from: params.get('from') ?? '',
+    to: params.get('to') ?? '',
     page: Number(params.get('page') ?? 1),
   };
   const [search, setSearch] = useState(filters.q);
   const { data: brands } = useBrands();
+  const { data: branches } = useBranches();
   const { data, isLoading, isFetching } = useDevices(filters);
 
   const setFilter = (key: string, value: string) => {
@@ -91,6 +95,37 @@ export function DevicesListPage() {
               </option>
             ))}
           </Select>
+          <Select
+            aria-label="Filtrar por sucursal"
+            className="col-span-2"
+            value={filters.branchId}
+            onChange={(e) => setFilter('branchId', e.target.value)}
+          >
+            <option value="">Todas las sucursales</option>
+            {branches?.map((b) => (
+              <option key={b.id} value={b.id}>
+                {b.name}
+              </option>
+            ))}
+          </Select>
+          <label className="space-y-1 text-xs text-slate-400">
+            Desde
+            <Input
+              type="date"
+              value={filters.from}
+              max={filters.to || undefined}
+              onChange={(e) => setFilter('from', e.target.value)}
+            />
+          </label>
+          <label className="space-y-1 text-xs text-slate-400">
+            Hasta
+            <Input
+              type="date"
+              value={filters.to}
+              min={filters.from || undefined}
+              onChange={(e) => setFilter('to', e.target.value)}
+            />
+          </label>
         </div>
       </div>
 
@@ -98,7 +133,7 @@ export function DevicesListPage() {
         <Spinner />
       ) : !data?.items.length ? (
         <EmptyState icon={<PackageSearch className="size-8" />} title="Sin resultados">
-          {filters.q || filters.status || filters.brandId
+          {filters.q || filters.status || filters.brandId || filters.branchId || filters.from || filters.to
             ? 'Prueba con otros filtros.'
             : 'Aún no hay equipos registrados.'}
         </EmptyState>

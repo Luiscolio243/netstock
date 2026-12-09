@@ -89,6 +89,7 @@ export interface ApiError {
   message: string;
   code?: string;
   details?: unknown;
-  /** Present on 409 DEVICE_EXISTS. */
+  /** Present on 409 DEVICE_EXISTS: the device that already has that serial. */
   deviceId?: string;
+  device?: DeviceDto;
 }

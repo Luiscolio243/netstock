@@ -33,6 +33,7 @@ export function EditDevicePage() {
           gponSn: device.gponSn ?? '',
           extraIds: device.extraIds ?? undefined,
           modelId: device.model.id,
+          branchId: device.branch.id,
           status: device.status,
           notes: device.notes ?? '',
           source: device.source,

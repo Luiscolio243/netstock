@@ -145,8 +145,11 @@ export const createDeviceSchema = z.object({
   status: z.enum(DEVICE_STATUSES),
   notes: optionalText(1000),
   source: z.enum(CAPTURE_SOURCES).default('MANUAL'),
-  /** Optional: the API falls back to the user's branch. */
-  branchId: id.nullish(),
+  /** Optional: empty means the API falls back to the user's branch. */
+  branchId: z
+    .string()
+    .transform((v) => (v === '' ? null : v))
+    .nullish(),
 });
 export type CreateDeviceInput = z.input<typeof createDeviceSchema>;
 export type CreateDeviceData = z.output<typeof createDeviceSchema>;

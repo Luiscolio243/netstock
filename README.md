@@ -46,22 +46,52 @@ docker compose up -d --build
 npm install
 npm run db:up          # solo PostgreSQL en Docker
 npm run db:migrate     # aplica migraciones
-npm run db:seed        # sucursal Los Mochis, catálogo inicial y usuario admin
+npm run db:seed        # sucursal Los Mochis, catálogo, admin y técnico de prueba
 npm run dev            # API :3000 + Web :5173
 ```
 
 ## Probar en el celular
 
-La cámara del navegador solo funciona con **HTTPS**. Con la app corriendo en Docker, abre un túnel temporal gratuito de Cloudflare (no requiere cuenta):
+La cámara del navegador solo funciona con **HTTPS** (o en `localhost`). Hay dos formas:
 
-```bash
+### Opción 1 — misma red WiFi, certificado local (recomendada para el día a día)
+
+Una sola vez en la PC:
+
+```powershell
+winget install --id FiloSottile.mkcert -e
+npm run certs     # crea apps/web/certs/ con un certificado para localhost y las IP de la PC
+```
+
+Una sola vez en el celular, instala la autoridad certificadora `apps/web/certs/netstock-dev-ca.crt` (pásala por cable USB, correo o WhatsApp a ti mismo):
+
+- **Android:** Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado → **Certificado de CA**.
+- **iPhone:** abre el archivo → Ajustes → Perfil descargado → Instalar; luego Ajustes → General → Información → **Ajustes de confianza de certificados** → activa "mkcert".
+
+Cada vez:
+
+```powershell
+npm run dev       # la terminal muestra https://<IP-de-tu-PC>:5173
+```
+
+Abre esa URL en el celular. Si Windows pregunta por el Firewall, permite a Node.js en **redes privadas** (y asegúrate de que tu WiFi esté marcada como red privada). Si la IP de la PC cambia, vuelve a correr `npm run certs`.
+
+> El certificado solo sirve en tu red y la CA queda solo en tus dispositivos: no la compartas. `apps/web/certs/` está en `.gitignore`.
+
+### Opción 2 — túnel de Cloudflare (sin instalar nada en el celular)
+
+Con la app corriendo en Docker (`http://localhost:8088`):
+
+```powershell
 winget install --id Cloudflare.cloudflared
 cloudflared tunnel --url http://localhost:8088
 ```
 
-Abre en el celular la URL `https://….trycloudflare.com` que imprime, inicia sesión y usa **Agregar a pantalla de inicio** para instalar la PWA. La URL es pública mientras el túnel esté abierto (protegida por el login); ciérralo con `Ctrl+C` al terminar.
+Abre en el celular la URL `https://….trycloudflare.com` que imprime. La URL es pública mientras el túnel esté abierto (protegida por el login); ciérralo con `Ctrl+C` al terminar. Si PowerShell no reconoce `cloudflared` justo después de instalarlo, abre una terminal nueva.
 
-> Puertos usados: web `8088`, PostgreSQL `5433` (para no chocar con un PostgreSQL instalado en Windows en `5432`).
+En ambos casos usa **Agregar a pantalla de inicio** para instalar la PWA.
+
+> Puertos usados: web Docker `8088`, web dev `5173`, API `3000`, PostgreSQL `5433` (para no chocar con un PostgreSQL instalado en Windows en `5432`).
 
 ## Scripts
 
@@ -72,3 +102,4 @@ Abre en el celular la URL `https://….trycloudflare.com` que imprime, inicia se
 | `npm run lint`      | ESLint en todo el monorepo                     |
 | `npm run typecheck` | Chequeo de tipos de todos los paquetes         |
 | `npm run build`     | Build de producción                            |
+| `npm run certs`     | Certificado HTTPS local para probar en la WiFi |

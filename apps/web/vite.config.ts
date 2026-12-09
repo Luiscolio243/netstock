@@ -1,7 +1,20 @@
+import { existsSync, readFileSync } from 'node:fs';
 import tailwindcss from '@tailwindcss/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite';
 import { VitePWA } from 'vite-plugin-pwa';
+
+/**
+ * HTTPS for testing from a phone on the same Wi-Fi (the camera API requires a secure context).
+ * Run scripts/dev-certs.ps1 once to create a locally trusted certificate in apps/web/certs/;
+ * without it the dev server stays on plain HTTP (fine for http://localhost on the PC).
+ */
+const certFile = new URL('./certs/dev-cert.pem', import.meta.url);
+const keyFile = new URL('./certs/dev-key.pem', import.meta.url);
+const https =
+  existsSync(certFile) && existsSync(keyFile)
+    ? { cert: readFileSync(certFile), key: readFileSync(keyFile) }
+    : undefined;
 
 export default defineConfig({
   resolve: {
@@ -40,6 +53,7 @@ export default defineConfig({
     }),
   ],
   server: {
+    https,
     host: true,
     port: 5173,
     proxy: {
@@ -47,6 +61,7 @@ export default defineConfig({
     },
   },
   preview: {
+    https,
     host: true,
     port: 4173,
     proxy: {

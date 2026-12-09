@@ -32,3 +32,6 @@ Thumbs.db
 !.vscode/extensions.json
 .idea/
 *.log
+
+# Local HTTPS certificates (scripts/dev-certs.ps1)
+apps/web/certs/

@@ -138,7 +138,9 @@ export class DevicesService {
     if (input.modelId !== undefined && input.modelId !== current.modelId) {
       await this.assertModelUsable(input.modelId);
     }
-    if (input.branchId) await this.resolveBranchId(input.branchId, actor);
+    // Moving to another branch must target an active one; keeping the current branch is always fine.
+    if (input.branchId && input.branchId !== current.branchId)
+      await this.resolveBranchId(input.branchId, actor);
 
     const changes = diffTracked(current, input);
     const statusChanged = input.status !== undefined && input.status !== current.status;
@@ -271,14 +273,16 @@ export class DevicesService {
     return where;
   }
 
+  /** 409 carries the existing device so the client can show it right away without another request. */
   private async assertSerialFree(serial: string): Promise<void> {
-    const existing = await this.prisma.device.findUnique({ where: { serial }, select: { id: true } });
+    const existing = await this.prisma.device.findUnique({ where: { serial }, include: deviceInclude });
     if (existing) {
       throw new ConflictException({
         statusCode: 409,
         code: 'DEVICE_EXISTS',
         message: `El serial ${serial} ya está registrado`,
         deviceId: existing.id,
+        device: toDeviceDto(existing),
       });
     }
   }
@@ -297,7 +301,8 @@ export class DevicesService {
   private async resolveBranchId(requested: string | null | undefined, actor: Actor): Promise<string> {
     if (requested) {
       const branch = await this.prisma.branch.findUnique({ where: { id: requested } });
-      if (!branch || !branch.active) throw new BadRequestException('Sucursal inválida');
+      if (!branch) throw new BadRequestException('Sucursal inválida');
+      if (!branch.active) throw new BadRequestException(`La sucursal ${branch.name} está desactivada`);
       return branch.id;
     }
     if (actor.branchId) return actor.branchId;
