@@ -1,0 +1,189 @@
+import { STATUS_LABELS, type DeviceStatus } from '@netstock/shared';
+import { Loader2 } from 'lucide-react';
+import {
+  forwardRef,
+  type ButtonHTMLAttributes,
+  type InputHTMLAttributes,
+  type ReactNode,
+  type SelectHTMLAttributes,
+  type TextareaHTMLAttributes,
+} from 'react';
+import { cn } from '../lib/format';
+
+type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
+
+const variants: Record<Variant, string> = {
+  primary: 'bg-brand-500 text-slate-950 hover:bg-brand-400 disabled:bg-brand-500/50',
+  secondary: 'bg-slate-800 text-slate-100 hover:bg-slate-700 border border-slate-700',
+  ghost: 'text-slate-300 hover:bg-slate-800',
+  danger: 'bg-red-600/90 text-white hover:bg-red-500',
+};
+
+export const Button = forwardRef<
+  HTMLButtonElement,
+  ButtonHTMLAttributes<HTMLButtonElement> & { variant?: Variant; loading?: boolean; block?: boolean }
+>(({ variant = 'primary', loading, block, className, children, disabled, ...props }, ref) => (
+  <button
+    ref={ref}
+    disabled={disabled || loading}
+    className={cn(
+      'inline-flex min-h-11 items-center justify-center gap-2 rounded-xl px-4 py-2.5 font-semibold transition',
+      'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400 disabled:cursor-not-allowed disabled:opacity-60',
+      variants[variant],
+      block && 'w-full',
+      className,
+    )}
+    {...props}
+  >
+    {loading && <Loader2 className="size-4 animate-spin" aria-hidden />}
+    {children}
+  </button>
+));
+Button.displayName = 'Button';
+
+const fieldBase =
+  'w-full rounded-xl border bg-slate-900 px-3.5 py-2.5 text-slate-100 placeholder:text-slate-500 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-400/30';
+
+export const Input = forwardRef<
+  HTMLInputElement,
+  InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }
+>(({ className, invalid, ...props }, ref) => (
+  <input
+    ref={ref}
+    className={cn(fieldBase, invalid ? 'border-red-500' : 'border-slate-700', className)}
+    {...props}
+  />
+));
+Input.displayName = 'Input';
+
+export const Select = forwardRef<
+  HTMLSelectElement,
+  SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }
+>(({ className, invalid, ...props }, ref) => (
+  <select
+    ref={ref}
+    className={cn(fieldBase, invalid ? 'border-red-500' : 'border-slate-700', className)}
+    {...props}
+  />
+));
+Select.displayName = 'Select';
+
+export const Textarea = forwardRef<HTMLTextAreaElement, TextareaHTMLAttributes<HTMLTextAreaElement>>(
+  ({ className, ...props }, ref) => (
+    <textarea ref={ref} rows={3} className={cn(fieldBase, 'border-slate-700', className)} {...props} />
+  ),
+);
+Textarea.displayName = 'Textarea';
+
+export function Field({
+  label,
+  error,
+  hint,
+  htmlFor,
+  children,
+}: {
+  label: string;
+  error?: string;
+  hint?: ReactNode;
+  htmlFor?: string;
+  children: ReactNode;
+}) {
+  return (
+    <div className="space-y-1.5">
+      <label htmlFor={htmlFor} className="block text-sm font-medium text-slate-300">
+        {label}
+      </label>
+      {children}
+      {error ? (
+        <p className="text-sm text-red-400" role="alert">
+          {error}
+        </p>
+      ) : (
+        hint && <p className="text-xs text-slate-500">{hint}</p>
+      )}
+    </div>
+  );
+}
+
+export function Card({ className, children }: { className?: string; children: ReactNode }) {
+  return (
+    <div className={cn('rounded-2xl border border-slate-800 bg-slate-900/60 p-4', className)}>{children}</div>
+  );
+}
+
+const statusStyles: Record<DeviceStatus, string> = {
+  RECOVERED: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30',
+  DAMAGED: 'bg-red-500/15 text-red-300 ring-red-500/30',
+  NO_POWER: 'bg-orange-500/15 text-orange-300 ring-orange-500/30',
+  NEEDS_NETINSTALL: 'bg-amber-500/15 text-amber-300 ring-amber-500/30',
+  E_WASTE: 'bg-slate-500/20 text-slate-300 ring-slate-500/30',
+};
+
+export const statusDot: Record<DeviceStatus, string> = {
+  RECOVERED: 'bg-emerald-400',
+  DAMAGED: 'bg-red-400',
+  NO_POWER: 'bg-orange-400',
+  NEEDS_NETINSTALL: 'bg-amber-400',
+  E_WASTE: 'bg-slate-400',
+};
+
+export function StatusBadge({ status }: { status: DeviceStatus }) {
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1.5 rounded-full px-2.5 py-0.5 text-xs font-semibold ring-1',
+        statusStyles[status],
+      )}
+    >
+      <span className={cn('size-1.5 rounded-full', statusDot[status])} aria-hidden />
+      {STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+export function Spinner({ label = 'Cargando…' }: { label?: string }) {
+  return (
+    <div className="flex items-center justify-center gap-2 py-10 text-slate-400" role="status">
+      <Loader2 className="size-5 animate-spin" aria-hidden />
+      <span>{label}</span>
+    </div>
+  );
+}
+
+export function PageHeader({
+  title,
+  subtitle,
+  action,
+}: {
+  title: string;
+  subtitle?: ReactNode;
+  action?: ReactNode;
+}) {
+  return (
+    <div className="mb-4 flex items-start justify-between gap-3">
+      <div>
+        <h1 className="text-xl font-bold tracking-tight">{title}</h1>
+        {subtitle && <p className="mt-0.5 text-sm text-slate-400">{subtitle}</p>}
+      </div>
+      {action}
+    </div>
+  );
+}
+
+export function EmptyState({
+  icon,
+  title,
+  children,
+}: {
+  icon?: ReactNode;
+  title: string;
+  children?: ReactNode;
+}) {
+  return (
+    <div className="flex flex-col items-center gap-2 rounded-2xl border border-dashed border-slate-800 px-6 py-10 text-center">
+      {icon && <div className="text-slate-500">{icon}</div>}
+      <p className="font-semibold text-slate-200">{title}</p>
+      {children && <div className="text-sm text-slate-400">{children}</div>}
+    </div>
+  );
+}

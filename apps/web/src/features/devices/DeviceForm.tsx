@@ -1,0 +1,269 @@
+import { zodResolver } from '@hookform/resolvers/zod';
+import {
+  createDeviceSchema,
+  DEVICE_TYPE_LABELS,
+  matchesSerialPattern,
+  type CreateDeviceData,
+  type CreateDeviceInput,
+} from '@netstock/shared';
+import { Camera, ImageOff, Plus, Trash2 } from 'lucide-react';
+import { useEffect, useMemo, useState } from 'react';
+import { Controller, useForm } from 'react-hook-form';
+import { StatusPicker } from '../../components/StatusPicker';
+import { Button, Card, Field, Input, Select, Spinner, Textarea } from '../../components/ui';
+import { useBrands } from '../../lib/queries';
+
+export interface DeviceFormValues extends CreateDeviceData {
+  photo: File | null;
+}
+
+interface Props {
+  initial: Partial<CreateDeviceInput>;
+  submitLabel: string;
+  /** Edit mode hides the photo picker (photos are replaced from the detail page). */
+  allowPhoto?: boolean;
+  onSubmit: (values: DeviceFormValues) => Promise<void>;
+}
+
+type ExtraRow = { key: string; value: string };
+
+export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }: Props) {
+  const { data: brands, isLoading } = useBrands();
+  const initialBrandId = useMemo(
+    () => brands?.find((b) => b.models.some((m) => m.id === initial.modelId))?.id ?? '',
+    [brands, initial.modelId],
+  );
+  const [brandId, setBrandId] = useState('');
+  const [extras, setExtras] = useState<ExtraRow[]>(
+    Object.entries(initial.extraIds ?? {}).map(([key, value]) => ({ key, value })),
+  );
+  const [photo, setPhoto] = useState<File | null>(null);
+  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+
+  useEffect(() => setBrandId((current) => current || initialBrandId), [initialBrandId]);
+  useEffect(() => () => void (photoPreview && URL.revokeObjectURL(photoPreview)), [photoPreview]);
+
+  const {
+    register,
+    control,
+    handleSubmit,
+    watch,
+    setValue,
+    formState: { errors, isSubmitting },
+  } = useForm<CreateDeviceInput, unknown, CreateDeviceData>({
+    resolver: zodResolver(createDeviceSchema),
+    defaultValues: {
+      serial: '',
+      mac: '',
+      gponSn: '',
+      notes: '',
+      source: 'MANUAL',
+      ...initial,
+      modelId: initial.modelId ?? '',
+    },
+  });
+
+  const brand = brands?.find((b) => b.id === brandId);
+  const serial = watch('serial');
+  const serialLooksOff = Boolean(
+    serial && brand?.serialPattern && !matchesSerialPattern(serial, brand.serialPattern),
+  );
+
+  const submit = handleSubmit(async (data) => {
+    const extraIds = Object.fromEntries(
+      extras.filter((r) => r.key.trim() && r.value.trim()).map((r) => [r.key.trim(), r.value.trim()]),
+    );
+    await onSubmit({ ...data, extraIds: Object.keys(extraIds).length ? extraIds : null, photo });
+  });
+
+  if (isLoading) return <Spinner />;
+
+  return (
+    <form onSubmit={submit} className="space-y-4" noValidate>
+      <Card className="space-y-4">
+        <div className="grid grid-cols-2 gap-3">
+          <Field label="Marca" htmlFor="brand">
+            <Select
+              id="brand"
+              value={brandId}
+              onChange={(e) => {
+                setBrandId(e.target.value);
+                const models = brands?.find((b) => b.id === e.target.value)?.models ?? [];
+                setValue('modelId', models.length === 1 ? models[0].id : '', { shouldValidate: false });
+              }}
+            >
+              <option value="">Elegir…</option>
+              {brands?.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+          <Field label="Modelo" htmlFor="modelId" error={errors.modelId && 'Elige el modelo'}>
+            <Select id="modelId" disabled={!brand} invalid={Boolean(errors.modelId)} {...register('modelId')}>
+              <option value="">{brand ? 'Elegir…' : '—'}</option>
+              {brand?.models.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.name} · {DEVICE_TYPE_LABELS[m.type]}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        </div>
+
+        <Field
+          label="S/N (serial de la etiqueta)"
+          htmlFor="serial"
+          error={errors.serial?.message}
+          hint={
+            serialLooksOff
+              ? `⚠ No coincide con el formato habitual de ${brand?.name}. Verifícalo.`
+              : undefined
+          }
+        >
+          <Input
+            id="serial"
+            className="font-mono uppercase"
+            autoCapitalize="characters"
+            autoCorrect="off"
+            spellCheck={false}
+            invalid={Boolean(errors.serial)}
+            {...register('serial')}
+          />
+        </Field>
+
+        <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <Field label="MAC (opcional)" htmlFor="mac" error={errors.mac?.message}>
+            <Input
+              id="mac"
+              className="font-mono uppercase"
+              placeholder="AA:BB:CC:DD:EE:FF"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              invalid={Boolean(errors.mac)}
+              {...register('mac')}
+            />
+          </Field>
+          <Field label="GPON SN (opcional)" htmlFor="gponSn" error={errors.gponSn?.message}>
+            <Input
+              id="gponSn"
+              className="font-mono uppercase"
+              autoCapitalize="characters"
+              autoCorrect="off"
+              spellCheck={false}
+              {...register('gponSn')}
+            />
+          </Field>
+        </div>
+
+        <div className="space-y-2">
+          <div className="flex items-center justify-between">
+            <span className="text-sm font-medium text-slate-300">Otros identificadores</span>
+            <Button
+              type="button"
+              variant="ghost"
+              className="min-h-8 px-2 text-sm"
+              onClick={() => setExtras((rows) => [...rows, { key: '', value: '' }])}
+              disabled={extras.length >= 10}
+            >
+              <Plus className="size-4" aria-hidden /> Agregar
+            </Button>
+          </div>
+          {extras.map((row, i) => (
+            <div key={i} className="flex gap-2">
+              <Input
+                aria-label="Nombre del identificador"
+                placeholder="Ej. Device ID"
+                className="w-2/5"
+                value={row.key}
+                onChange={(e) =>
+                  setExtras((rows) => rows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)))
+                }
+              />
+              <Input
+                aria-label="Valor del identificador"
+                className="flex-1 font-mono"
+                value={row.value}
+                onChange={(e) =>
+                  setExtras((rows) => rows.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)))
+                }
+              />
+              <button
+                type="button"
+                className="rounded-lg p-2 text-slate-500 hover:bg-slate-800 hover:text-red-300"
+                aria-label="Quitar identificador"
+                onClick={() => setExtras((rows) => rows.filter((_, j) => j !== i))}
+              >
+                <Trash2 className="size-4" />
+              </button>
+            </div>
+          ))}
+        </div>
+      </Card>
+
+      <Card className="space-y-3">
+        <Field label="Estado" error={errors.status && 'Elige un estado'}>
+          <Controller
+            control={control}
+            name="status"
+            render={({ field }) => <StatusPicker value={field.value} onChange={field.onChange} />}
+          />
+        </Field>
+        <Field label="Notas (opcional)" htmlFor="notes" error={errors.notes?.message}>
+          <Textarea
+            id="notes"
+            placeholder="Ej. Puerto PON quemado, sin LED de power…"
+            {...register('notes')}
+          />
+        </Field>
+
+        {allowPhoto && (
+          <div className="space-y-2">
+            <span className="text-sm font-medium text-slate-300">Foto (opcional)</span>
+            {photoPreview ? (
+              <div className="relative">
+                <img
+                  src={photoPreview}
+                  alt="Vista previa"
+                  className="max-h-60 w-full rounded-xl object-cover"
+                />
+                <Button
+                  type="button"
+                  variant="secondary"
+                  className="absolute top-2 right-2 min-h-9 px-2"
+                  onClick={() => {
+                    setPhoto(null);
+                    setPhotoPreview(null);
+                  }}
+                >
+                  <ImageOff className="size-4" aria-hidden /> Quitar
+                </Button>
+              </div>
+            ) : (
+              <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 text-sm text-slate-300 hover:border-slate-500">
+                <Camera className="size-5" aria-hidden /> Tomar o elegir foto
+                <input
+                  type="file"
+                  accept="image/*"
+                  capture="environment"
+                  className="sr-only"
+                  onChange={(e) => {
+                    const file = e.target.files?.[0] ?? null;
+                    setPhoto(file);
+                    setPhotoPreview(file ? URL.createObjectURL(file) : null);
+                  }}
+                />
+              </label>
+            )}
+          </div>
+        )}
+      </Card>
+
+      <Button type="submit" block loading={isSubmitting}>
+        {submitLabel}
+      </Button>
+    </form>
+  );
+}
