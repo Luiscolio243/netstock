@@ -57,11 +57,13 @@ npm run db:migrate       # migraciones (dev)
 npm run db:seed          # sucursal, catálogo, admin y técnico de prueba
 npm run dev              # API :3000 + web :5173 (HTTPS si existe apps/web/certs)
 npm run certs            # certificado HTTPS local para probar en la WiFi
+npm run tunnel           # túnel de Cloudflare a npm run dev (redes con aislamiento de clientes)
 npm run lint; npm run typecheck; npm test; npm run build
 docker compose up -d --build   # stack completo en http://localhost:8088
 ```
 
-Notas del entorno del usuario: el registro de npm es lento (usar `--prefer-offline`) y la telemetría de Prisma se
+Notas del entorno del usuario: la WiFi `hotspotDEMOs` es abierta y aísla a los clientes, así que el celular no llega
+a la IP de la PC; para probar en el celular usar `npm run tunnel`. Además: el registro de npm es lento (usar `--prefer-offline`) y la telemetría de Prisma se
 cuelga, así que usar `CHECKPOINT_DISABLE=1`. Si `cloudflared`/`mkcert` no se reconocen tras instalarlos con
 winget, abrir una terminal nueva.
 

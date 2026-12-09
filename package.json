@@ -25,7 +25,8 @@
     "db:migrate": "npm run prisma:migrate -w @netstock/api",
     "db:seed": "npm run prisma:seed -w @netstock/api",
     "db:studio": "npm run prisma:studio -w @netstock/api",
-    "certs": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-certs.ps1"
+    "certs": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-certs.ps1",
+    "tunnel": "cloudflared tunnel --url https://localhost:5173 --origin-ca-pool apps/web/certs/netstock-dev-ca.crt"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",

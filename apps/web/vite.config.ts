@@ -55,6 +55,9 @@ export default defineConfig({
   server: {
     https,
     host: true,
+    // Cloudflare quick tunnels (npm run tunnel) for phones that cannot reach the PC directly,
+    // e.g. hotspot/guest Wi-Fi with client isolation.
+    allowedHosts: ['.trycloudflare.com'],
     port: 5173,
     proxy: {
       '/api': { target: 'http://localhost:3000', changeOrigin: false },

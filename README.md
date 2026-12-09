@@ -74,18 +74,23 @@ Cada vez:
 npm run dev       # la terminal muestra https://<IP-de-tu-PC>:5173
 ```
 
-Abre esa URL en el celular. Si Windows pregunta por el Firewall, permite a Node.js en **redes privadas** (y asegúrate de que tu WiFi esté marcada como red privada). Si la IP de la PC cambia, vuelve a correr `npm run certs`.
+Abre esa URL en el celular. **Si no carga (tiempo agotado)**, tu WiFi aísla a los equipos entre sí (pasa en redes abiertas tipo hotspot o de invitados): usa la Opción 2. Si Windows pregunta por el Firewall, permite a Node.js en **redes privadas** (y asegúrate de que tu WiFi esté marcada como red privada). Si la IP de la PC cambia, vuelve a correr `npm run certs`.
 
 > El certificado solo sirve en tu red y la CA queda solo en tus dispositivos: no la compartas. `apps/web/certs/` está en `.gitignore`.
 
-### Opción 2 — túnel de Cloudflare (sin instalar nada en el celular)
-
-Con la app corriendo en Docker (`http://localhost:8088`):
+### Opción 2 — túnel de Cloudflare (funciona en cualquier red, sin instalar nada en el celular)
 
 ```powershell
 winget install --id Cloudflare.cloudflared
-cloudflared tunnel --url http://localhost:8088
 ```
+
+Con `npm run dev` corriendo (y el certificado de `npm run certs`), en otra terminal:
+
+```powershell
+npm run tunnel
+```
+
+O, si usas el stack de Docker (`http://localhost:8088`): `cloudflared tunnel --url http://localhost:8088`.
 
 Abre en el celular la URL `https://….trycloudflare.com` que imprime. La URL es pública mientras el túnel esté abierto (protegida por el login); ciérralo con `Ctrl+C` al terminar. Si PowerShell no reconoce `cloudflared` justo después de instalarlo, abre una terminal nueva.
 
@@ -103,3 +108,4 @@ En ambos casos usa **Agregar a pantalla de inicio** para instalar la PWA.
 | `npm run typecheck` | Chequeo de tipos de todos los paquetes         |
 | `npm run build`     | Build de producción                            |
 | `npm run certs`     | Certificado HTTPS local para probar en la WiFi |
+| `npm run tunnel`    | Túnel de Cloudflare hacia `npm run dev`        |
