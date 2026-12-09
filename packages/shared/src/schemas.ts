@@ -1,0 +1,174 @@
+import { z } from 'zod';
+import { DEVICE_STATUSES, DEVICE_TYPES, ROLES, CAPTURE_SOURCES } from './enums.js';
+import { normalizeMac, normalizeSerial } from './identifiers.js';
+
+/**
+ * Request schemas shared by the API (validation) and the web app (forms).
+ * Error messages are in Spanish because they reach the user.
+ */
+
+const id = z.string().min(1);
+const optionalText = (max: number) =>
+  z
+    .string()
+    .trim()
+    .max(max, `Máximo ${max} caracteres`)
+    .transform((v) => (v === '' ? null : v))
+    .nullish();
+
+const serial = z
+  .string()
+  .trim()
+  .min(3, 'El serial es muy corto')
+  .max(64, 'El serial es muy largo')
+  .transform(normalizeSerial);
+
+const mac = z
+  .string()
+  .trim()
+  .transform((v, ctx) => {
+    if (v === '') return null;
+    const normalized = normalizeMac(v);
+    if (!normalized) {
+      ctx.addIssue({ code: 'custom', message: 'MAC inválida (ej. AA:BB:CC:DD:EE:FF)' });
+      return z.NEVER;
+    }
+    return normalized;
+  })
+  .nullish();
+
+const extraIds = z
+  .record(z.string().trim().min(1).max(40), z.string().trim().min(1).max(128))
+  .refine((r) => Object.keys(r).length <= 10, 'Máximo 10 identificadores extra')
+  .nullish();
+
+// ---------- Auth ----------
+
+export const loginSchema = z.object({
+  username: z.string().trim().toLowerCase().min(1, 'Ingresa tu usuario'),
+  password: z.string().min(1, 'Ingresa tu contraseña'),
+});
+export type LoginInput = z.infer<typeof loginSchema>;
+
+// ---------- Users ----------
+
+const username = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .regex(/^[a-z0-9._-]{3,32}$/, 'Usuario: 3-32 caracteres (letras, números, . _ -)');
+const password = z.string().min(8, 'La contraseña debe tener al menos 8 caracteres').max(128);
+
+export const createUserSchema = z.object({
+  username,
+  name: z.string().trim().min(2, 'Nombre muy corto').max(80),
+  password,
+  role: z.enum(ROLES),
+  branchId: id.nullish(),
+});
+export type CreateUserInput = z.infer<typeof createUserSchema>;
+
+export const updateUserSchema = z
+  .object({
+    name: z.string().trim().min(2).max(80),
+    password,
+    role: z.enum(ROLES),
+    branchId: id.nullable(),
+    active: z.boolean(),
+  })
+  .partial();
+export type UpdateUserInput = z.infer<typeof updateUserSchema>;
+
+// ---------- Branches ----------
+
+export const createBranchSchema = z.object({
+  name: z.string().trim().min(2).max(80),
+  code: z
+    .string()
+    .trim()
+    .toUpperCase()
+    .regex(/^[A-Z0-9]{2,10}$/, 'Código: 2-10 letras o números'),
+});
+export const updateBranchSchema = createBranchSchema.extend({ active: z.boolean() }).partial();
+export type CreateBranchInput = z.infer<typeof createBranchSchema>;
+export type UpdateBranchInput = z.infer<typeof updateBranchSchema>;
+
+// ---------- Catalog ----------
+
+export const createBrandSchema = z.object({
+  name: z.string().trim().min(2).max(60),
+  serialPattern: z
+    .string()
+    .trim()
+    .max(200)
+    .refine((p) => {
+      try {
+        new RegExp(p);
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'Expresión regular inválida')
+    .transform((v) => (v === '' ? null : v))
+    .nullish(),
+});
+export const updateBrandSchema = createBrandSchema.extend({ active: z.boolean() }).partial();
+export type CreateBrandInput = z.infer<typeof createBrandSchema>;
+export type UpdateBrandInput = z.infer<typeof updateBrandSchema>;
+
+export const createModelSchema = z.object({
+  brandId: id,
+  name: z.string().trim().min(1).max(60),
+  type: z.enum(DEVICE_TYPES),
+  aliases: z.array(z.string().trim().min(1).max(60)).max(20).default([]),
+});
+export const updateModelSchema = createModelSchema
+  .omit({ brandId: true })
+  .extend({ active: z.boolean() })
+  .partial();
+export type CreateModelInput = z.infer<typeof createModelSchema>;
+export type UpdateModelInput = z.infer<typeof updateModelSchema>;
+
+// ---------- Devices ----------
+
+export const createDeviceSchema = z.object({
+  serial,
+  mac,
+  gponSn: z
+    .string()
+    .trim()
+    .max(64)
+    .transform((v) => (v === '' ? null : normalizeSerial(v)))
+    .nullish(),
+  extraIds,
+  modelId: id,
+  status: z.enum(DEVICE_STATUSES),
+  notes: optionalText(1000),
+  source: z.enum(CAPTURE_SOURCES).default('MANUAL'),
+  /** Optional: the API falls back to the user's branch. */
+  branchId: id.nullish(),
+});
+export type CreateDeviceInput = z.input<typeof createDeviceSchema>;
+export type CreateDeviceData = z.output<typeof createDeviceSchema>;
+
+export const updateDeviceSchema = createDeviceSchema
+  .omit({ source: true })
+  .partial()
+  .extend({ eventNote: optionalText(500) });
+export type UpdateDeviceInput = z.input<typeof updateDeviceSchema>;
+export type UpdateDeviceData = z.output<typeof updateDeviceSchema>;
+
+export const listDevicesQuerySchema = z.object({
+  q: z.string().trim().max(64).optional(),
+  status: z.enum(DEVICE_STATUSES).optional(),
+  brandId: id.optional(),
+  modelId: id.optional(),
+  branchId: id.optional(),
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  page: z.coerce.number().int().min(1).default(1),
+  pageSize: z.coerce.number().int().min(1).max(100).default(20),
+});
+export type ListDevicesQuery = z.output<typeof listDevicesQuerySchema>;
+
+export const lookupDeviceQuerySchema = z.object({ serial });
