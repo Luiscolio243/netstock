@@ -44,6 +44,8 @@ el sistema guarda el historial. Proyecto de portafolio (Full Stack Jr / Backend 
 | Health             | `/api/health/live` sin BD (Render, keep-alive); `/api/health` con BD (Docker)       | Un ping constante no debe impedir que Neon se suspenda                    |
 | Proxy y CORS       | `TRUST_PROXY` explícito (nunca `true`; 4 en Render), `CORS_ORIGINS` vacío = cerrado | IP real para rate limit; medido: Vercel → Cloudflare → LB → proxy local   |
 | Login              | 5/min por IP + **10/min por usuario** (`LoginRateLimitGuard`)                       | Llamando directo a Render se puede falsificar la IP; por usuario no       |
+| Importar Excel     | Admin → Importar: vista previa y luego importación, ambas releen el archivo         | Sin estado en el servidor; nada se guarda sin que el admin lo vea         |
+| Producción         | **Sin demo** (datos reales de la empresa) y Swagger apagado                         | Inventario confidencial; la demo solo en local con `DEMO_SEED=true`       |
 
 ## Estructura
 
@@ -56,13 +58,14 @@ apps/api         NestJS 12 + Prisma 7 + PostgreSQL 17 (Swagger en /api/docs)
   src/vision     lectura de etiquetas con IA: proveedores, fallback, límite por usuario, log
   src/agent      API keys del agente (admin) y POST /agent/devices (upsert con historial)
   src/stats      GET /stats para el Panel (solo ADMIN)
+  src/import     importación de Excel (parser puro en excel-import.ts + vista previa/importación, solo ADMIN)
   src/branches   sucursales · src/users (solo ADMIN) · src/storage (disco local)
   test/          e2e (Supertest) contra PostgreSQL real: flujo completo y matriz de permisos
 apps/web         React 19 + Vite 8 + Tailwind 4 + TanStack Query, PWA (vite-plugin-pwa)
   src/features/scan     escáner continuo + asignación de códigos a S/N / MAC / GPON SN + "Leer con IA"
   src/features/devices  lista con filtros, exportar a Excel, buscar escaneando, alta, detalle con historial
   src/features/dashboard  Panel (solo ADMIN): tarjetas y gráficas con Recharts
-  src/features/admin    usuarios, catálogo, sucursales, API keys del agente
+  src/features/admin    usuarios, catálogo, sucursales, API keys del agente, importar Excel
 packages/shared  enums, etiquetas en español, schemas zod, helpers de identificadores
 scripts/         dev-certs.ps1 (HTTPS local con mkcert)
 agent/           agente MikroTik en Python (netstock_agent/, tests/, config.example.yaml, iniciar.bat)
@@ -79,6 +82,7 @@ npm run db:up            # PostgreSQL en Docker (puerto 5433)
 npm run db:migrate       # migraciones (dev)
 npm run db:seed          # sucursal, catálogo, admin y técnico de prueba
 npm run db:seed:demo     # usuario demo (solo lectura) + ~200 equipos de ejemplo (pide SEED_DEMO_PASSWORD)
+# DEMO_CLEANUP=true + seed: borra los datos demo (nunca junto con DEMO_SEED=true)
 npm run dev              # API :3000 + web :5173 (HTTPS si existe apps/web/certs)
 npm run certs            # certificado HTTPS local para probar en la WiFi
 npm run tunnel           # túnel de Cloudflare a npm run dev (redes con aislamiento de clientes)
@@ -206,13 +210,38 @@ winget, abrir una terminal nueva.
 
 - Web: <https://netstock-alpha.vercel.app> (Vercel, Root Directory `apps/web`). API:
   <https://netstock-api-kdrk.onrender.com> (Render Blueprint, plan free). Base: Neon (conexión directa, Oregon).
-- Usuarios en producción: `admin` (contraseña de `SEED_ADMIN_PASSWORD`, solo al crearlo) y `demo` / `12345678`
-  (pública, solo lectura). Variable de repo `DEMO_API_URL` configurada para `keep-alive.yml`.
+- Usuarios en producción: `admin` (contraseña de `SEED_ADMIN_PASSWORD`, solo al crearlo). La cuenta `demo` y los
+  datos de ejemplo se quitaron en la fase 6 (van a subirse equipos reales). Variable de repo `DEMO_API_URL`
+  configurada para `keep-alive.yml`.
 - Lecciones: la cadena de Neon va en formato "Connection string" (el formato .env da P1013); en Render guardar con
   "Save, rebuild, and deploy"; la cadena de proxies se midió con un endpoint temporal (ya quitado) → `TRUST_PROXY=4`.
 
+### ✅ Fase 6 — Importar el Excel del taller y producción privada (terminada)
+
+- **Producción sin demo:** `DEMO_CLEANUP=true` hace que el seed borre los equipos de los técnicos demo y del agente
+  demo, los técnicos, el usuario de solo lectura y la sucursal Culiacán si queda vacía (`removeDemo` en
+  `prisma/demo.ts`). `render.yaml`: `DEMO_SEED=false`, `SWAGGER_ENABLED=false`, sin variables `SEED_DEMO_*`.
+- **Origen `IMPORT`** ("Excel") en `CaptureSource` (migración `import_source`), insignia en la web.
+- **API (solo ADMIN):** `POST /api/import/devices/preview` (no escribe) y `POST /api/import/devices` (multipart
+  `file` + `branchId` opcional para filas sin sucursal).
+  - Busca la fila de encabezados en las primeras 15 filas de cada hoja y reconoce sinónimos (Fecha revisión,
+    Sucursal Origen, Numero Serie, MAC, GPON SN, Marca, Modelo, Estatus Inicial/Final, Observaciones…); también lee
+    el Excel que exporta NetStock.
+  - Modelo: columna Modelo o, si no hay, el **nombre de la hoja** (`matchCatalog`, también por alias). Estado por
+    palabras ("recuperado", "no funciona" → Dañado, "netinstall", "reciclaje"…). Fecha en `APP_TIME_ZONE`; solo
+    fecha → mediodía local; fechas futuras son error.
+  - Resultado por fila: NEW, EXISTS (serial ya en la base), ERROR (modelo/sucursal/estado desconocido, serial
+    repetido en el archivo) o SKIPPED (sin serial ni MAC). Solo MAC → serial provisional `SIN-SN-<MAC>`.
+  - Máx. 5000 filas (413 `IMPORT_TOO_LARGE`), archivo no xlsx → 400 `IMPORT_BAD_FILE`. Se escribe en una transacción
+    (`createManyAndReturn` + `skipDuplicates` en bloques de 500) con evento CREATED fechado con la fecha del Excel.
+- **Web:** Admin → Importar (oculto para solo lectura): sucursal por defecto, vista previa automática, filtros por
+  resultado con conteo, confirmación y enlace a `/devices?source=IMPORT`.
+- **Tests:** shared 29, api 123 + 31 e2e, web 7, agente 44 (pytest).
+
 ### ⏳ Pendiente
 
-- Tomar las capturas marcadas como "Captura pendiente" en el README.
+- Tomar las capturas marcadas como "Captura pendiente" en el README (en local, con datos demo).
+- Importar el Excel real del taller: ajustar sinónimos si sus columnas difieren; agregar al catálogo los modelos de
+  cada hoja (p. ej. RB4011, mANTBox como alias "ManBox").
 - Opcional: recortar la imagen de la API (quitar Prisma Studio, PGlite y los runtimes de otras bases) o correr las
   migraciones en un paso aparte.

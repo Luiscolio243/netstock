@@ -37,6 +37,8 @@ enum CaptureSource {
   MANUAL
   AI_VISION
   AGENT
+  /// Loaded from an Excel file in Admin → Importar.
+  IMPORT
 }
 
 enum EventType {

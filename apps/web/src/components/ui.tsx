@@ -1,5 +1,13 @@
 import { SOURCE_LABELS, STATUS_LABELS, type CaptureSource, type DeviceStatus } from '@netstock/shared';
-import { Keyboard, Loader2, RadioTower, ScanBarcode, Sparkles, type LucideIcon } from 'lucide-react';
+import {
+  FileSpreadsheet,
+  Keyboard,
+  Loader2,
+  RadioTower,
+  ScanBarcode,
+  Sparkles,
+  type LucideIcon,
+} from 'lucide-react';
 import {
   forwardRef,
   type ButtonHTMLAttributes,
@@ -140,9 +148,10 @@ const sourceStyles: Record<CaptureSource, { icon: LucideIcon; className: string 
   MANUAL: { icon: Keyboard, className: 'text-slate-300 ring-slate-500/30' },
   AI_VISION: { icon: Sparkles, className: 'text-amber-300 ring-amber-400/30' },
   AGENT: { icon: RadioTower, className: 'text-violet-300 ring-violet-400/30' },
+  IMPORT: { icon: FileSpreadsheet, className: 'text-emerald-300 ring-emerald-400/30' },
 };
 
-/** Where the record came from: phone scan, typed, AI photo or the MikroTik agent. */
+/** Where the record came from: phone scan, typed, AI photo, the MikroTik agent or an Excel import. */
 export function SourceBadge({ source }: { source: CaptureSource }) {
   const { icon: Icon, className } = sourceStyles[source];
   return (

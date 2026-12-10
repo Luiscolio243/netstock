@@ -164,3 +164,47 @@ export interface StatsResponse {
   /** Time zone the day/week buckets and "this month" are computed in. */
   timeZone: string;
 }
+
+// ---------- Excel import (Admin → Importar) ----------
+
+/** NEW = will be created; EXISTS = serial already registered (left as is); ERROR = cannot be imported; SKIPPED = no serial. */
+export type ImportRowResult = 'NEW' | 'EXISTS' | 'ERROR' | 'SKIPPED';
+
+export interface ImportRowDto {
+  sheet: string;
+  /** Row number as Excel shows it. */
+  row: number;
+  serial: string | null;
+  mac: string | null;
+  /** "Brand Model" from the catalog, or the text read when it did not match. */
+  model: string | null;
+  branch: string | null;
+  status: DeviceStatus | null;
+  /** ISO date of the record; null = the moment of the import. */
+  date: string | null;
+  notes: string | null;
+  result: ImportRowResult;
+  /** Why the row is skipped or rejected, in Spanish. */
+  message: string | null;
+}
+
+export interface ImportSheetDto {
+  name: string;
+  /** Excel row with the column titles; null when none was found (the sheet is ignored). */
+  headerRow: number | null;
+  /** Recognized columns, e.g. { serial: "Numero Serie" }. */
+  columns: Record<string, string>;
+  rows: number;
+  message: string | null;
+}
+
+export interface ImportPreviewDto {
+  sheets: ImportSheetDto[];
+  rows: ImportRowDto[];
+  summary: Record<ImportRowResult, number>;
+}
+
+export interface ImportResultDto extends ImportPreviewDto {
+  /** Devices actually created (rows that were NEW in the preview and still free when saving). */
+  created: number;
+}

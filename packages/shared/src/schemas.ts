@@ -186,6 +186,18 @@ export const listDevicesQuerySchema = deviceFiltersSchema.extend({
 });
 export type ListDevicesQuery = z.output<typeof listDevicesQuerySchema>;
 
+// ---------- Excel import ----------
+
+/** Multipart fields sent with the .xlsx file (Admin → Importar). */
+export const importDevicesSchema = z.object({
+  /** Branch for rows that do not say one; empty = the admin's branch. */
+  branchId: z
+    .string()
+    .transform((v) => (v === '' ? null : v))
+    .nullish(),
+});
+export type ImportDevicesInput = z.output<typeof importDevicesSchema>;
+
 // ---------- Dashboard ----------
 
 export const statsQuerySchema = z.object({

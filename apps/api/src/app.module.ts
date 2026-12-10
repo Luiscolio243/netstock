@@ -10,6 +10,7 @@ import { AllExceptionsFilter } from './common/http-exception.filter.js';
 import { ConfigModule } from './config/config.module.js';
 import { DevicesModule } from './devices/devices.module.js';
 import { HealthController } from './health/health.controller.js';
+import { ImportModule } from './import/import.module.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { UsersModule } from './users/users.module.js';
@@ -30,6 +31,7 @@ import { VisionModule } from './vision/vision.module.js';
     VisionModule,
     AgentModule,
     StatsModule,
+    ImportModule,
   ],
   controllers: [HealthController],
   providers: [

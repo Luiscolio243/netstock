@@ -14,6 +14,8 @@ import type {
   DeviceDto,
   DeviceModelDto,
   DeviceStatus,
+  ImportPreviewDto,
+  ImportResultDto,
   Paginated,
   StatsResponse,
   UpdateBranchInput,
@@ -243,6 +245,36 @@ export function useDeviceMutations() {
     remove: useMutation({
       mutationFn: (id: string) => api<void>(`/devices/${id}`, { method: 'DELETE' }),
       onSuccess: () => qc.invalidateQueries({ queryKey: ['devices'] }),
+    }),
+  };
+}
+
+// ---------- Excel import (Admin → Importar) ----------
+
+const importForm = (file: File, branchId: string) => {
+  const form = new FormData();
+  form.append('file', file, file.name);
+  if (branchId) form.append('branchId', branchId);
+  return form;
+};
+
+export function useDeviceImport() {
+  const qc = useQueryClient();
+  return {
+    preview: useMutation({
+      mutationFn: ({ file, branchId }: { file: File; branchId: string }) =>
+        api<ImportPreviewDto>('/import/devices/preview', {
+          method: 'POST',
+          body: importForm(file, branchId),
+        }),
+    }),
+    run: useMutation({
+      mutationFn: ({ file, branchId }: { file: File; branchId: string }) =>
+        api<ImportResultDto>('/import/devices', { method: 'POST', body: importForm(file, branchId) }),
+      onSuccess: () => {
+        void qc.invalidateQueries({ queryKey: ['stats'] });
+        return qc.invalidateQueries({ queryKey: ['devices'] });
+      },
     }),
   };
 }

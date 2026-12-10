@@ -11,19 +11,12 @@ equipo con el celular, registran en qué estado quedó y el sistema guarda todo 
 puede escanear, una IA de visión la lee desde una foto. Los MikroTik ni siquiera hay que escanearlos: un agente los
 detecta en la red del banco de pruebas y los registra solo.
 
-### 🔗 Demo
+### 🔒 Despliegue
 
-|                |                                                   |
-| -------------- | ------------------------------------------------- |
-| **App**        | <https://netstock-alpha.vercel.app>               |
-| **API (docs)** | <https://netstock-api-kdrk.onrender.com/api/docs> |
-| **Usuario**    | `demo`                                            |
-| **Contraseña** | `12345678`                                        |
-
-La cuenta demo es de **solo lectura**: ve todo lo que ve un administrador (panel, listas, historial, exportar a
-Excel, administración), pero no puede guardar cambios. Tiene ~200 equipos de ejemplo de los últimos 90 días.
-
-> La API corre en el plan gratuito de Render: si nadie la usó en un rato, la primera carga puede tardar ~1 minuto.
+La instancia en producción (<https://netstock-alpha.vercel.app>) guarda el inventario real de la empresa, así que
+**no tiene cuenta demo pública** y la documentación de la API está apagada. Para verla con datos de ejemplo,
+levántala en local con `DEMO_SEED=true` (ver [Correr en local](#correr-en-local-con-docker-3-comandos)): crea un usuario de solo
+lectura y ~200 equipos de los últimos 90 días.
 
 ---
 
@@ -79,6 +72,14 @@ lista filtrada se exporta a un `.xlsx` real (encabezados, autofiltro y fechas en
 > 📸 **Captura pendiente:** `docs/screenshots/04-lista.png`
 
 <!-- ![Lista de equipos](docs/screenshots/04-lista.png) -->
+
+### Importar el Excel del taller
+
+El historial que ya existía en Excel no se pierde: en **Admin → Importar** se sube el `.xlsx` y se ve una vista
+previa fila por fila (nuevo, ya registrado, sin serial o con error y por qué) antes de guardar nada. Reconoce las
+columnas del formato del taller (Fecha revisión, Sucursal Origen, Numero Serie, Estatus Inicial/Final,
+Observaciones) y las del Excel que exporta NetStock; el modelo sale de la columna Modelo o del nombre de la hoja.
+Los equipos importados conservan su fecha original y quedan con el origen "Excel" en el historial.
 
 ### Panel para el administrador
 
@@ -189,8 +190,8 @@ Otras decisiones:
 
 ## Seguridad
 
-- Contraseñas con **argon2id**. Login limitado a 5 intentos por minuto; mensaje de error que no revela si el usuario
-  existe.
+- Contraseñas con **argon2id**. Login limitado a 5 intentos por minuto por IP y 10 por usuario (aunque alguien
+  falsifique su IP); mensaje de error que no revela si el usuario existe.
 - **Access JWT** de 15 minutos en memoria + **refresh token rotativo** en cookie `httpOnly`, `SameSite=Strict`, con
   detección de reuso (si un token ya rotado se vuelve a usar, se cierran todas las sesiones del usuario).
 - **Roles** con un guard global: ADMIN, Técnico y Solo lectura (demo). Un técnico recibe 403 en usuarios,
@@ -203,18 +204,18 @@ Otras decisiones:
 - Secretos solo en variables de entorno; la API no arranca con un `JWT_ACCESS_SECRET` corto.
 
 Límites conocidos: al desactivar un usuario sus sesiones se revocan al instante, pero un access token ya emitido
-sigue valiendo hasta 15 minutos. En la demo, las fotos subidas se pierden al reiniciar (disco efímero de Render; en
+sigue valiendo hasta 15 minutos. En el plan gratuito de Render, las fotos subidas se pierden al reiniciar (disco efímero de Render; en
 producción `StorageService` se cambiaría por S3/R2).
 
 ## Calidad y CI
 
-| Suite                       | Tests | Qué cubre                                                                       |
-| --------------------------- | ----: | ------------------------------------------------------------------------------- |
-| API unitarios (Vitest)      |   102 | Equipos, auth, visión, agente, usuarios, guards, panel, Excel, configuración    |
-| API e2e (Supertest + PG 17) |    28 | Login → alta → duplicado 409 → cambio de estado → historial; matriz de permisos |
-| Shared                      |    29 | Normalización de MAC/serial/GPON, clasificación de códigos, respuesta de la IA  |
-| Web                         |     7 | Asignación de códigos escaneados a S/N, MAC y GPON SN                           |
-| Agente (pytest)             |    44 | MNDP, cola SQLite, reintentos, duplicados, Netinstall                           |
+| Suite                       | Tests | Qué cubre                                                                      |
+| --------------------------- | ----: | ------------------------------------------------------------------------------ |
+| API unitarios (Vitest)      |   123 | Equipos, auth, visión, agente, usuarios, guards, panel, Excel, importación     |
+| API e2e (Supertest + PG 17) |    31 | Login → alta → duplicado 409 → historial → importación; matriz de permisos     |
+| Shared                      |    29 | Normalización de MAC/serial/GPON, clasificación de códigos, respuesta de la IA |
+| Web                         |     7 | Asignación de códigos escaneados a S/N, MAC y GPON SN                          |
+| Agente (pytest)             |    44 | MNDP, cola SQLite, reintentos, duplicados, Netinstall                          |
 
 En cada push y pull request, [GitHub Actions](.github/workflows/ci.yml) corre: formato, ESLint sin warnings,
 typecheck, tests unitarios con cobertura, e2e contra un PostgreSQL real, build de producción, pytest del agente y
@@ -246,7 +247,7 @@ apps/api         API REST: NestJS + Prisma (auth, devices, catalog, vision, agen
 apps/web         PWA: React + Vite (scan, devices, dashboard, admin)
 packages/shared  schemas zod, enums, etiquetas y helpers de identificadores
 agent/           agente MikroTik en Python, con su cola offline y tests
-.github/         CI y keep-alive de la demo
+.github/         CI y keep-alive de la API en Render
 render.yaml      Blueprint de Render (API)  ·  apps/web/vercel.json (web)
 ```
 

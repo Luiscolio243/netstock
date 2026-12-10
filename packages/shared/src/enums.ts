@@ -35,6 +35,8 @@ export const CaptureSource = {
   MANUAL: 'MANUAL',
   AI_VISION: 'AI_VISION',
   AGENT: 'AGENT',
+  /** Loaded from an Excel file (Admin → Importar). */
+  IMPORT: 'IMPORT',
 } as const;
 export type CaptureSource = (typeof CaptureSource)[keyof typeof CaptureSource];
 export const CAPTURE_SOURCES = Object.values(CaptureSource) as [CaptureSource, ...CaptureSource[]];

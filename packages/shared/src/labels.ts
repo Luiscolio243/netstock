@@ -27,6 +27,7 @@ export const SOURCE_LABELS: Record<CaptureSource, string> = {
   MANUAL: 'Captura manual',
   AI_VISION: 'Foto (IA)',
   AGENT: 'Agente MikroTik',
+  IMPORT: 'Excel',
 };
 
 export const EVENT_LABELS: Record<EventType, string> = {

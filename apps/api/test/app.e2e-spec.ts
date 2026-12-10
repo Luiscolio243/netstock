@@ -1,5 +1,6 @@
 import { Test } from '@nestjs/testing';
 import type { NestExpressApplication } from '@nestjs/platform-express';
+import ExcelJS from 'exceljs';
 import request from 'supertest';
 import { afterAll, beforeAll, describe, expect, it } from 'vitest';
 import { AppModule } from '../src/app.module.js';
@@ -187,6 +188,103 @@ describe('Access control', () => {
   it('an agent key is not a user session, and a user token is not an agent key', async () => {
     await http().get('/api/devices').set('X-Agent-Key', 'nsk_fake').expect(401);
     await http().get('/api/agent/ping').set(as('admin')).expect(401);
+  });
+});
+
+describe('Excel import (Admin → Importar)', () => {
+  let file: Buffer;
+
+  beforeAll(async () => {
+    // The workshop's layout: title lines, column titles in row 3, one sheet per model.
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('LHG');
+    ws.getCell('B1').value = 'Recuperacion de equipos de red';
+    ws.getRow(3).values = [
+      null,
+      'Fecha revisión',
+      'Sucursal Origen',
+      'Numero Serie',
+      'Estatus Inicial',
+      'Estatus Final',
+      'Observaciones',
+    ];
+    ws.getRow(4).values = [
+      null,
+      new Date(Date.UTC(2026, 9, 27)),
+      'Los Mochis',
+      'HEIMPORT0001',
+      'Reciclaje electronico',
+      'Recuperado',
+      'Cambio de eliminador',
+    ];
+    ws.getRow(5).values = [
+      null,
+      new Date(Date.UTC(2026, 9, 27)),
+      null,
+      'HD208A1B2C3',
+      'Reciclaje electronico',
+      'Recuperado',
+      null,
+    ];
+    ws.getRow(6).values = [
+      null,
+      new Date(Date.UTC(2026, 9, 28)),
+      null,
+      'HEIMPORT0002',
+      null,
+      'Inventado',
+      null,
+    ];
+    file = Buffer.from(await wb.xlsx.writeBuffer());
+  });
+
+  const send = (path: string, role: keyof typeof tokens) =>
+    http().post(path).set(as(role)).attach('file', file, 'equipos.xlsx');
+
+  it('previews without writing anything', async () => {
+    const res = await send('/api/import/devices/preview', 'admin').expect(200);
+    expect(res.body.summary).toEqual({ NEW: 1, EXISTS: 1, ERROR: 1, SKIPPED: 0 });
+    expect(res.body.rows[0]).toMatchObject({
+      serial: 'HEIMPORT0001',
+      model: 'MikroTik LHG 5',
+      result: 'NEW',
+    });
+    expect(await prisma.device.count({ where: { serial: 'HEIMPORT0001' } })).toBe(0);
+  });
+
+  it('imports the new rows with the sheet date and an IMPORT history entry', async () => {
+    const res = await send('/api/import/devices', 'admin').expect(201);
+    expect(res.body.created).toBe(1);
+
+    const list = await http().get('/api/devices').query({ source: 'IMPORT' }).set(as('admin')).expect(200);
+    expect(list.body.items).toHaveLength(1);
+    const device = await http().get(`/api/devices/${list.body.items[0].id}`).set(as('admin')).expect(200);
+    expect(device.body).toMatchObject({
+      serial: 'HEIMPORT0001',
+      status: 'RECOVERED',
+      source: 'IMPORT',
+      createdAt: '2026-10-27T19:00:00.000Z',
+      notes: 'Estatus inicial: Reciclaje electronico. Cambio de eliminador',
+    });
+    expect(device.body.events).toEqual([
+      expect.objectContaining({ type: 'CREATED', source: 'IMPORT', toStatus: 'RECOVERED' }),
+    ]);
+
+    // Importing the same file again changes nothing.
+    const again = await send('/api/import/devices', 'admin').expect(201);
+    expect(again.body).toMatchObject({ created: 0, summary: { NEW: 0, EXISTS: 2, ERROR: 1 } });
+  });
+
+  it('is for admins only, and rejects files that are not .xlsx', async () => {
+    await send('/api/import/devices/preview', 'tech').expect(403);
+    const viewer = await send('/api/import/devices', 'viewer').expect(403);
+    expect(viewer.body.code).toBe('READ_ONLY');
+    const csv = await http()
+      .post('/api/import/devices/preview')
+      .set(as('admin'))
+      .attach('file', Buffer.from('Numero Serie\nHE1'), 'equipos.xlsx')
+      .expect(400);
+    expect(csv.body.code).toBe('IMPORT_BAD_FILE');
   });
 });
 
