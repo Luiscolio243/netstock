@@ -55,7 +55,7 @@ Las 750 h gratis de Render alcanzan para tenerla encendida todo el mes.
 
 ## 5. Verificar
 
-- Entra como `admin`: el Panel abre y Admin muestra las pestañas Usuarios, Catálogo, Sucursales, Agentes e Importar.
+- Entra como `admin`: el Panel abre y Admin muestra las pestañas Usuarios, Catálogo, Sucursales, Agentes, Importar y Captura LHG.
 - `https://<vercel>/api/docs` responde 404: `render.yaml` trae `SWAGGER_ENABLED=false` porque la base guarda datos de
   la empresa.
 - **IP real del cliente** (`TRUST_PROXY=4`): la cadena medida es Vercel → Cloudflare → balanceador de Render → proxy

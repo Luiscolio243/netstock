@@ -6,6 +6,7 @@ import { AgentKeysAdmin } from './AgentKeysAdmin';
 import { BranchesAdmin } from './BranchesAdmin';
 import { CatalogAdmin } from './CatalogAdmin';
 import { ImportAdmin } from './ImportAdmin';
+import { LhgCaptureAdmin } from './LhgCaptureAdmin';
 import { UsersAdmin } from './UsersAdmin';
 
 const TABS = [
@@ -14,6 +15,7 @@ const TABS = [
   { id: 'branches', label: 'Sucursales', Component: BranchesAdmin },
   { id: 'agents', label: 'Agentes', Component: AgentKeysAdmin },
   { id: 'import', label: 'Importar', Component: ImportAdmin, writes: true },
+  { id: 'lhg', label: 'Captura LHG', Component: LhgCaptureAdmin },
 ] as const;
 
 export function AdminPage() {
@@ -30,7 +32,11 @@ export function AdminPage() {
         role="tablist"
         className={cn(
           'mb-4 grid gap-1 rounded-xl bg-slate-900 p-1',
-          tabs.length > 4 ? 'grid-cols-3 sm:grid-cols-5' : 'grid-cols-4',
+          tabs.length > 5
+            ? 'grid-cols-3 sm:grid-cols-6'
+            : tabs.length > 4
+              ? 'grid-cols-3 sm:grid-cols-5'
+              : 'grid-cols-4',
         )}
       >
         {tabs.map((t) => (

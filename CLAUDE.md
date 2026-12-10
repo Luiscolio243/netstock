@@ -19,33 +19,34 @@ el sistema guarda el historial. Proyecto de portafolio (Full Stack Jr / Backend 
 
 ## Decisiones técnicas (no cambiarlas sin preguntar)
 
-| Tema               | Decisión                                                                            | Motivo                                                                    |
-| ------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Validación         | **zod** en `packages/shared` (no class-validator)                                   | Mismas reglas en API y web; Swagger con `z.toJSONSchema`                  |
-| Contraseñas        | **argon2id** (no bcrypt)                                                            | Recomendación actual de OWASP                                             |
-| Lector de etiqueta | `BarcodeDetector` nativo + ponyfill **ZXing WASM** (no html5-qrcode)                | html5-qrcode sin mantenimiento desde 2023; el WASM se precachea (offline) |
-| Tests              | **Vitest** (no Jest)                                                                | NestJS 12 es ESM-only y su plantilla trae Vitest; misma API que Jest      |
-| Rol técnico        | `TECHNICIAN` en código, "Técnico" en la UI                                          | Código en inglés                                                          |
-| Auth               | Access JWT en memoria (15 min) + refresh rotativo en cookie httpOnly                | Detección de reuso con gracia de 10 s; login limitado a 5/min             |
-| Prisma 7           | Generador `prisma-client` (ESM) en `apps/api/src/generated` + `PrismaPg`            | El CLI no lee `.env` solo: `prisma.config.ts` usa `process.loadEnvFile`   |
-| IA de visión       | `VisionProvider` con `fetch` directo (sin SDKs); Gemini → Groq de respaldo          | Cambiar de proveedor o modelo es solo `.env`; los modelos gratis cambian  |
-| API keys de agente | `nsk_` + 256 bits aleatorios, se guarda **SHA-256** (no argon2), `X-Agent-Key`      | Key de alta entropía: argon2 solo frenaría cada envío del agente          |
-| Equipo sin serial  | Serial provisional `SIN-SN-<MAC>`; el agente lo reemplaza al leer el real           | Serial sigue obligatorio y único; no hay que tocar la UI                  |
-| Cola del agente    | SQLite (stdlib) _write-ahead_: se guarda antes de enviar                            | Nada se pierde si se cae la API o se cierra el agente                     |
-| Historial          | Se conserva `DeviceEvent` (no `EquipmentHistory`) + columna `source`                | Renombrar no aportaba; el origen distingue web, escáner, IA y agente      |
-| Estadísticas       | Agregadas en PostgreSQL (`groupBy` + `date_trunc`), un solo `GET /api/stats`        | El cliente nunca descarga los equipos para graficar                       |
-| Zona horaria       | `APP_TIME_ZONE` (America/Mazatlan) para días, semanas, "este mes" y el Excel        | Un registro de las 6 p. m. no debe caer en el día siguiente (UTC)         |
-| Excel              | **exceljs** en el backend, mismos filtros que la lista, máx. 50 000 filas           | Encabezados, filtro y anchos reales; no depende del navegador             |
-| Gráficas           | **Recharts**, Panel cargado con `lazy()`                                            | Los técnicos en el celular no descargan Recharts                          |
-| Puertos locales    | PostgreSQL **5433**, web Docker **8088**, web dev 5173, API 3000                    | La PC del usuario ya usa 5432 (PostgreSQL nativo) y 8080                  |
-| Rol demo           | `VIEWER` ("Solo lectura"): todo GET de ADMIN, cualquier otra cosa 403 `READ_ONLY`   | Demo pública para reclutadores sin riesgo de que borren datos             |
-| Tests e2e          | Supertest + PostgreSQL real (`netstock_test`), SWC (`unplugin-swc`) en Vitest       | Prueban guards, pipes y filtros reales; SWC emite la metadata de Nest     |
-| Deploy             | Render (API Docker) + Neon (PG) + Vercel (PWA con _rewrite_ `/api` → Render)        | Gratis; mismo origen → cookie `SameSite=Strict` y CORS cerrado            |
-| Health             | `/api/health/live` sin BD (Render, keep-alive); `/api/health` con BD (Docker)       | Un ping constante no debe impedir que Neon se suspenda                    |
-| Proxy y CORS       | `TRUST_PROXY` explícito (nunca `true`; 4 en Render), `CORS_ORIGINS` vacío = cerrado | IP real para rate limit; medido: Vercel → Cloudflare → LB → proxy local   |
-| Login              | 5/min por IP + **10/min por usuario** (`LoginRateLimitGuard`)                       | Llamando directo a Render se puede falsificar la IP; por usuario no       |
-| Importar Excel     | Admin → Importar: vista previa y luego importación, ambas releen el archivo         | Sin estado en el servidor; nada se guarda sin que el admin lo vea         |
-| Producción         | **Sin demo** (datos reales de la empresa) y Swagger apagado                         | Inventario confidencial; la demo solo en local con `DEMO_SEED=true`       |
+| Tema               | Decisión                                                                                 | Motivo                                                                    |
+| ------------------ | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Validación         | **zod** en `packages/shared` (no class-validator)                                        | Mismas reglas en API y web; Swagger con `z.toJSONSchema`                  |
+| Contraseñas        | **argon2id** (no bcrypt)                                                                 | Recomendación actual de OWASP                                             |
+| Lector de etiqueta | `BarcodeDetector` nativo + ponyfill **ZXing WASM** (no html5-qrcode)                     | html5-qrcode sin mantenimiento desde 2023; el WASM se precachea (offline) |
+| Tests              | **Vitest** (no Jest)                                                                     | NestJS 12 es ESM-only y su plantilla trae Vitest; misma API que Jest      |
+| Rol técnico        | `TECHNICIAN` en código, "Técnico" en la UI                                               | Código en inglés                                                          |
+| Auth               | Access JWT en memoria (15 min) + refresh rotativo en cookie httpOnly                     | Detección de reuso con gracia de 10 s; login limitado a 5/min             |
+| Prisma 7           | Generador `prisma-client` (ESM) en `apps/api/src/generated` + `PrismaPg`                 | El CLI no lee `.env` solo: `prisma.config.ts` usa `process.loadEnvFile`   |
+| IA de visión       | `VisionProvider` con `fetch` directo (sin SDKs); Gemini → Groq de respaldo               | Cambiar de proveedor o modelo es solo `.env`; los modelos gratis cambian  |
+| API keys de agente | `nsk_` + 256 bits aleatorios, se guarda **SHA-256** (no argon2), `X-Agent-Key`           | Key de alta entropía: argon2 solo frenaría cada envío del agente          |
+| Equipo sin serial  | Serial provisional `SIN-SN-<MAC>`; el agente lo reemplaza al leer el real                | Serial sigue obligatorio y único; no hay que tocar la UI                  |
+| Cola del agente    | SQLite (stdlib) _write-ahead_: se guarda antes de enviar                                 | Nada se pierde si se cae la API o se cierra el agente                     |
+| Historial          | Se conserva `DeviceEvent` (no `EquipmentHistory`) + columna `source`                     | Renombrar no aportaba; el origen distingue web, escáner, IA y agente      |
+| Estadísticas       | Agregadas en PostgreSQL (`groupBy` + `date_trunc`), un solo `GET /api/stats`             | El cliente nunca descarga los equipos para graficar                       |
+| Zona horaria       | `APP_TIME_ZONE` (America/Mazatlan) para días, semanas, "este mes" y el Excel             | Un registro de las 6 p. m. no debe caer en el día siguiente (UTC)         |
+| Excel              | **exceljs** en el backend, mismos filtros que la lista, máx. 50 000 filas                | Encabezados, filtro y anchos reales; no depende del navegador             |
+| Gráficas           | **Recharts**, Panel cargado con `lazy()`                                                 | Los técnicos en el celular no descargan Recharts                          |
+| Puertos locales    | PostgreSQL **5433**, web Docker **8088**, web dev 5173, API 3000                         | La PC del usuario ya usa 5432 (PostgreSQL nativo) y 8080                  |
+| Rol demo           | `VIEWER` ("Solo lectura"): todo GET de ADMIN, cualquier otra cosa 403 `READ_ONLY`        | Demo pública para reclutadores sin riesgo de que borren datos             |
+| Tests e2e          | Supertest + PostgreSQL real (`netstock_test`), SWC (`unplugin-swc`) en Vitest            | Prueban guards, pipes y filtros reales; SWC emite la metadata de Nest     |
+| Deploy             | Render (API Docker) + Neon (PG) + Vercel (PWA con _rewrite_ `/api` → Render)             | Gratis; mismo origen → cookie `SameSite=Strict` y CORS cerrado            |
+| Health             | `/api/health/live` sin BD (Render, keep-alive); `/api/health` con BD (Docker)            | Un ping constante no debe impedir que Neon se suspenda                    |
+| Proxy y CORS       | `TRUST_PROXY` explícito (nunca `true`; 4 en Render), `CORS_ORIGINS` vacío = cerrado      | IP real para rate limit; medido: Vercel → Cloudflare → LB → proxy local   |
+| Login              | 5/min por IP + **10/min por usuario** (`LoginRateLimitGuard`)                            | Llamando directo a Render se puede falsificar la IP; por usuario no       |
+| Importar Excel     | Admin → Importar: vista previa y luego importación, ambas releen el archivo              | Sin estado en el servidor; nada se guarda sin que el admin lo vea         |
+| Abrir Captura LHG  | `.reg` generado en la web con esquemas `netstock-lhg-*:` (HKCU), un `.bat` fijo cada uno | La web no puede abrir programas; sin `%1` no hay inyección desde la URL   |
+| Producción         | **Sin demo** (datos reales de la empresa) y Swagger apagado                              | Inventario confidencial; la demo solo en local con `DEMO_SEED=true`       |
 
 ## Estructura
 
@@ -65,7 +66,7 @@ apps/web         React 19 + Vite 8 + Tailwind 4 + TanStack Query, PWA (vite-plug
   src/features/scan     escáner continuo + asignación de códigos a S/N / MAC / GPON SN + "Leer con IA"
   src/features/devices  lista con filtros, exportar a Excel, buscar escaneando, alta, detalle con historial
   src/features/dashboard  Panel (solo ADMIN): tarjetas y gráficas con Recharts
-  src/features/admin    usuarios, catálogo, sucursales, API keys del agente, importar Excel
+  src/features/admin    usuarios, catálogo, sucursales, API keys del agente, importar Excel, guía y botones de Captura LHG
 packages/shared  enums, etiquetas en español, schemas zod, helpers de identificadores
 scripts/         dev-certs.ps1 (HTTPS local con mkcert)
 agent/           agente MikroTik en Python (netstock_agent/, tests/, config.example.yaml, iniciar.bat)
@@ -248,7 +249,12 @@ winget, abrir una terminal nueva.
 - **Web:** Admin → Importar (oculto para solo lectura): sucursal por defecto, casilla "Crear en el catálogo los
   modelos que falten" + marca, vista previa automática, filtros por resultado con conteo, confirmación y enlace a
   `/devices?source=IMPORT`.
-- **Tests:** shared 29, api 131 + 32 e2e, web 7, agente 44 (pytest).
+- **Admin → Captura LHG:** guía paso a paso del programa de captura de seriales del taller (carpeta `Seriales LHG`:
+  instalar.bat, calibrar.bat, correr.bat, carpeta `fotos`) y botones Instalar / Calibrar / Abrir captura / Abrir
+  carpeta. La pestaña genera `botones-captura-lhg.reg` (UTF-16, HKCU, sin administrador) con la carpeta que escribe
+  el admin (validada: sin `" % ^ ! & | < >`); cada esquema `netstock-lhg-<acción>:` corre `cmd.exe /d /c call
+"<carpeta>\<bat>"` y no lee la URL. Fuera de Windows los botones se desactivan. También hay `.reg` para quitarlos.
+- **Tests:** shared 29, api 131 + 32 e2e, web 14, agente 44 (pytest).
 
 ### ⏳ Pendiente
 

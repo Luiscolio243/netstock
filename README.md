@@ -83,6 +83,11 @@ hoja, y los modelos que falten se pueden crear en el catálogo en el mismo paso.
 "En revisión".
 Los equipos importados conservan su fecha original y quedan con el origen "Excel" en el historial.
 
+**Admin → Captura LHG** junta el paso a paso del programa de captura de seriales del taller (instalar, calibrar,
+capturar, fotos de equipos que no prenden, importar) y botones que lo abren en la laptop. Una página web no puede
+abrir programas, así que la pestaña genera un `.reg` que registra en Windows (solo para el usuario, sin
+administrador) cuatro esquemas `netstock-lhg-*:`; cada uno corre un `.bat` fijo y no recibe parámetros de la URL.
+
 ### Panel para el administrador
 
 Totales, equipos por estado, marca, modelo y sucursal, registros por día o semana y tasa de recuperación por marca.
@@ -216,7 +221,7 @@ producción `StorageService` se cambiaría por S3/R2).
 | API unitarios (Vitest)      |   131 | Equipos, auth, visión, agente, usuarios, guards, panel, Excel, importación     |
 | API e2e (Supertest + PG 17) |    32 | Login → alta → duplicado 409 → historial → importación; matriz de permisos     |
 | Shared                      |    29 | Normalización de MAC/serial/GPON, clasificación de códigos, respuesta de la IA |
-| Web                         |     7 | Asignación de códigos escaneados a S/N, MAC y GPON SN                          |
+| Web                         |    14 | Asignación de códigos escaneados y `.reg` de los botones de Captura LHG        |
 | Agente (pytest)             |    44 | MNDP, cola SQLite, reintentos, duplicados, Netinstall                          |
 
 En cada push y pull request, [GitHub Actions](.github/workflows/ci.yml) corre: formato, ESLint sin warnings,
