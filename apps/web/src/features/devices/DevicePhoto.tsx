@@ -12,10 +12,12 @@ export function DevicePhoto({
   deviceId,
   hasPhoto,
   version,
+  readOnly = false,
 }: {
   deviceId: string;
   hasPhoto: boolean;
   version: string;
+  readOnly?: boolean;
 }) {
   const { uploadPhoto } = useDeviceMutations();
   const { data: url } = useQuery({
@@ -47,25 +49,29 @@ export function DevicePhoto({
           <ImageOff className="size-5" aria-hidden /> {hasPhoto ? 'Cargando foto…' : 'Sin foto'}
         </div>
       )}
-      <Button
-        variant="secondary"
-        block
-        loading={uploadPhoto.isPending}
-        onClick={() => document.getElementById(`photo-${deviceId}`)?.click()}
-      >
-        <Camera className="size-4" aria-hidden /> {hasPhoto ? 'Reemplazar foto' : 'Agregar foto'}
-      </Button>
-      <input
-        id={`photo-${deviceId}`}
-        type="file"
-        accept="image/*"
-        capture="environment"
-        className="sr-only"
-        onChange={(e) => {
-          void onFile(e.target.files?.[0]);
-          e.target.value = '';
-        }}
-      />
+      {!readOnly && (
+        <>
+          <Button
+            variant="secondary"
+            block
+            loading={uploadPhoto.isPending}
+            onClick={() => document.getElementById(`photo-${deviceId}`)?.click()}
+          >
+            <Camera className="size-4" aria-hidden /> {hasPhoto ? 'Reemplazar foto' : 'Agregar foto'}
+          </Button>
+          <input
+            id={`photo-${deviceId}`}
+            type="file"
+            accept="image/*"
+            capture="environment"
+            className="sr-only"
+            onChange={(e) => {
+              void onFile(e.target.files?.[0]);
+              e.target.value = '';
+            }}
+          />
+        </>
+      )}
     </div>
   );
 }

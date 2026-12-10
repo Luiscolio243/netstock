@@ -1,0 +1,56 @@
+# Render Blueprint: the API as a free Docker web service.
+# Database: Neon (free PostgreSQL that does not expire). Web: Vercel (see apps/web/vercel.json).
+# Values marked `sync: false` are asked for in the Render dashboard when the Blueprint is created.
+services:
+  - type: web
+    name: netstock-api
+    runtime: docker
+    plan: free
+    region: oregon
+    dockerContext: .
+    dockerfilePath: ./apps/api/Dockerfile
+    # Liveness without a database query, so Neon can still scale to zero.
+    healthCheckPath: /api/health/live
+    # Deploy only after the GitHub Actions checks pass.
+    autoDeployTrigger: checksPass
+    buildFilter:
+      paths:
+        - apps/api/**
+        - packages/shared/**
+        - package-lock.json
+    envVars:
+      - key: NODE_ENV
+        value: production
+      # Neon → Connection string, *direct* (host without "-pooler"), with ?sslmode=require.
+      - key: DATABASE_URL
+        sync: false
+      - key: JWT_ACCESS_SECRET
+        generateValue: true
+      # Browser → Vercel (rewrite) → Render proxy → API: two trusted hops for the real client IP.
+      - key: TRUST_PROXY
+        value: '2'
+      - key: SWAGGER_ENABLED
+        value: 'true'
+      - key: APP_TIME_ZONE
+        value: America/Mazatlan
+      # Render's free disk is ephemeral: photos uploaded on the demo are lost on each deploy/restart.
+      - key: UPLOADS_DIR
+        value: /data/uploads
+      - key: SEED_ADMIN_USERNAME
+        value: admin
+      - key: SEED_ADMIN_PASSWORD
+        sync: false
+      - key: DEMO_SEED
+        value: 'true'
+      - key: SEED_DEMO_USERNAME
+        value: demo
+      - key: SEED_DEMO_PASSWORD
+        sync: false
+      - key: VISION_PROVIDER
+        value: gemini
+      - key: VISION_FALLBACK_PROVIDER
+        value: groq
+      - key: GEMINI_API_KEY
+        sync: false
+      - key: GROQ_API_KEY
+        sync: false

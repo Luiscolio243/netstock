@@ -24,15 +24,19 @@
     "db:up": "docker compose up -d db",
     "db:migrate": "npm run prisma:migrate -w @netstock/api",
     "db:seed": "npm run prisma:seed -w @netstock/api",
+    "db:seed:demo": "npm run prisma:seed:demo -w @netstock/api",
     "db:studio": "npm run prisma:studio -w @netstock/api",
     "certs": "powershell -NoProfile -ExecutionPolicy Bypass -File scripts/dev-certs.ps1",
-    "tunnel": "cloudflared tunnel --url https://localhost:5173 --origin-ca-pool apps/web/certs/netstock-dev-ca.crt"
+    "tunnel": "cloudflared tunnel --url https://localhost:5173 --origin-ca-pool apps/web/certs/netstock-dev-ca.crt",
+    "test:e2e": "npm run test:e2e -w @netstock/api"
   },
   "devDependencies": {
     "@eslint/js": "^10.0.0",
     "concurrently": "^9.2.0",
     "eslint": "^10.0.0",
     "eslint-config-prettier": "^10.1.0",
+    "eslint-plugin-react-hooks": "^7.1.1",
+    "eslint-plugin-react-refresh": "^0.5.8",
     "globals": "^16.0.0",
     "prettier": "^3.6.0",
     "typescript": "~6.0.2",

@@ -14,6 +14,8 @@ datasource db {
 enum Role {
   ADMIN
   TECHNICIAN
+  /// Read-only account (public demo): sees what an admin sees, cannot change anything.
+  VIEWER
 }
 
 enum DeviceType {

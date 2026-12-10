@@ -47,21 +47,37 @@ export class JwtAuthGuard implements CanActivate {
   }
 }
 
-/** Global guard: enforces @Roles() when present. */
+const READ_METHODS = new Set(['GET', 'HEAD', 'OPTIONS']);
+
+/**
+ * Global guard: enforces @Roles() when present.
+ * VIEWER (the public demo account) may read everything an ADMIN can read, and nothing else:
+ * any other method is refused before reaching the controller.
+ */
 @Injectable()
 export class RolesGuard implements CanActivate {
   constructor(private readonly reflector: Reflector) {}
 
   canActivate(context: ExecutionContext): boolean {
+    const req = context.switchToHttp().getRequest<{ user?: AuthUser; method: string }>();
+    const user = req.user;
+    const isRead = READ_METHODS.has(req.method);
+    if (user?.role === 'VIEWER' && !isRead) {
+      throw new ForbiddenException({
+        statusCode: 403,
+        code: 'READ_ONLY',
+        message: 'Cuenta demo de solo lectura: no se pueden guardar cambios',
+      });
+    }
+
     const roles = this.reflector.getAllAndOverride<Role[] | undefined>(ROLES_KEY, [
       context.getHandler(),
       context.getClass(),
     ]);
     if (!roles?.length) return true;
-    const user = context.switchToHttp().getRequest<{ user?: AuthUser }>().user;
-    if (!user || !roles.includes(user.role)) {
-      throw new ForbiddenException('No tienes permiso para esta acción');
-    }
+    const allowed =
+      !!user && (roles.includes(user.role) || (user.role === 'VIEWER' && isRead && roles.includes('ADMIN')));
+    if (!allowed) throw new ForbiddenException('No tienes permiso para esta acción');
     return true;
   }
 }

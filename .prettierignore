@@ -7,3 +7,5 @@ apps/api/prisma/migrations
 package-lock.json
 agent/.venv
 .pytest_cache
+# nginx include (Prettier would reflow it as Markdown)
+*.inc

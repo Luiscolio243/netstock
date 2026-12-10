@@ -237,7 +237,54 @@ describe('DevicesService', () => {
     });
   });
 
+  describe('findAll', () => {
+    it('pages newest first with the filters applied', async () => {
+      prisma.$transaction = vi.fn(async (ops: unknown[]) => Promise.all(ops));
+      prisma.device.count.mockResolvedValue(45);
+      prisma.device.findMany.mockResolvedValue([baseDevice]);
+
+      const page = await service.findAll({ status: 'DAMAGED', page: 3, pageSize: 20 });
+
+      expect(page).toMatchObject({ total: 45, page: 3, pageSize: 20 });
+      expect(prisma.device.findMany).toHaveBeenCalledWith(
+        expect.objectContaining({
+          where: expect.objectContaining({ status: 'DAMAGED' }),
+          skip: 40,
+          take: 20,
+        }),
+      );
+    });
+  });
+
+  describe('remove', () => {
+    it('deletes the device and its stored photo', async () => {
+      prisma.device.findUnique.mockResolvedValue({ ...baseDevice, photoKey: 'devices/dev-1/a.jpg' });
+      await service.remove('dev-1');
+      expect(prisma.device.delete).toHaveBeenCalledWith({ where: { id: 'dev-1' } });
+      expect(storage.delete).toHaveBeenCalledWith('devices/dev-1/a.jpg');
+    });
+
+    it('404s on an unknown device', async () => {
+      prisma.device.findUnique.mockResolvedValue(null);
+      await expect(service.remove('nope')).rejects.toBeInstanceOf(NotFoundException);
+    });
+  });
+
   describe('setPhoto', () => {
+    it('stores a real JPEG, records the change and drops the previous file', async () => {
+      prisma.device.findUnique.mockResolvedValue({ ...baseDevice, photoKey: 'devices/dev-1/old.jpg' });
+      const jpeg = Buffer.concat([Buffer.from([0xff, 0xd8, 0xff, 0xe0]), Buffer.alloc(32)]);
+
+      await service.setPhoto('dev-1', { buffer: jpeg, mimetype: 'image/jpeg' }, actor);
+
+      expect(storage.put).toHaveBeenCalledWith(expect.stringMatching(/^devices\/dev-1\/.+\.jpg$/), jpeg);
+      expect(prisma.device.update.mock.calls[0][0].data.events.create).toMatchObject({
+        type: 'UPDATED',
+        changes: { photo: ['anterior', 'nueva'] },
+      });
+      expect(storage.delete).toHaveBeenCalledWith('devices/dev-1/old.jpg');
+    });
+
     it('rejects files that are not real images even with an image mimetype', async () => {
       const fake = { buffer: Buffer.from('definitely not an image'), mimetype: 'image/jpeg' };
       await expect(service.setPhoto('dev-1', fake, actor)).rejects.toBeInstanceOf(

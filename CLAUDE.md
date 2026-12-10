@@ -19,25 +19,30 @@ el sistema guarda el historial. Proyecto de portafolio (Full Stack Jr / Backend 
 
 ## Decisiones técnicas (no cambiarlas sin preguntar)
 
-| Tema               | Decisión                                                                       | Motivo                                                                    |
-| ------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| Validación         | **zod** en `packages/shared` (no class-validator)                              | Mismas reglas en API y web; Swagger con `z.toJSONSchema`                  |
-| Contraseñas        | **argon2id** (no bcrypt)                                                       | Recomendación actual de OWASP                                             |
-| Lector de etiqueta | `BarcodeDetector` nativo + ponyfill **ZXing WASM** (no html5-qrcode)           | html5-qrcode sin mantenimiento desde 2023; el WASM se precachea (offline) |
-| Tests              | **Vitest** (no Jest)                                                           | NestJS 12 es ESM-only y su plantilla trae Vitest; misma API que Jest      |
-| Rol técnico        | `TECHNICIAN` en código, "Técnico" en la UI                                     | Código en inglés                                                          |
-| Auth               | Access JWT en memoria (15 min) + refresh rotativo en cookie httpOnly           | Detección de reuso con gracia de 10 s; login limitado a 5/min             |
-| Prisma 7           | Generador `prisma-client` (ESM) en `apps/api/src/generated` + `PrismaPg`       | El CLI no lee `.env` solo: `prisma.config.ts` usa `process.loadEnvFile`   |
-| IA de visión       | `VisionProvider` con `fetch` directo (sin SDKs); Gemini → Groq de respaldo     | Cambiar de proveedor o modelo es solo `.env`; los modelos gratis cambian  |
-| API keys de agente | `nsk_` + 256 bits aleatorios, se guarda **SHA-256** (no argon2), `X-Agent-Key` | Key de alta entropía: argon2 solo frenaría cada envío del agente          |
-| Equipo sin serial  | Serial provisional `SIN-SN-<MAC>`; el agente lo reemplaza al leer el real      | Serial sigue obligatorio y único; no hay que tocar la UI                  |
-| Cola del agente    | SQLite (stdlib) _write-ahead_: se guarda antes de enviar                       | Nada se pierde si se cae la API o se cierra el agente                     |
-| Historial          | Se conserva `DeviceEvent` (no `EquipmentHistory`) + columna `source`           | Renombrar no aportaba; el origen distingue web, escáner, IA y agente      |
-| Estadísticas       | Agregadas en PostgreSQL (`groupBy` + `date_trunc`), un solo `GET /api/stats`   | El cliente nunca descarga los equipos para graficar                       |
-| Zona horaria       | `APP_TIME_ZONE` (America/Mazatlan) para días, semanas, "este mes" y el Excel   | Un registro de las 6 p. m. no debe caer en el día siguiente (UTC)         |
-| Excel              | **exceljs** en el backend, mismos filtros que la lista, máx. 50 000 filas      | Encabezados, filtro y anchos reales; no depende del navegador             |
-| Gráficas           | **Recharts**, Panel cargado con `lazy()`                                       | Los técnicos en el celular no descargan Recharts                          |
-| Puertos locales    | PostgreSQL **5433**, web Docker **8088**, web dev 5173, API 3000               | La PC del usuario ya usa 5432 (PostgreSQL nativo) y 8080                  |
+| Tema               | Decisión                                                                          | Motivo                                                                    |
+| ------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Validación         | **zod** en `packages/shared` (no class-validator)                                 | Mismas reglas en API y web; Swagger con `z.toJSONSchema`                  |
+| Contraseñas        | **argon2id** (no bcrypt)                                                          | Recomendación actual de OWASP                                             |
+| Lector de etiqueta | `BarcodeDetector` nativo + ponyfill **ZXing WASM** (no html5-qrcode)              | html5-qrcode sin mantenimiento desde 2023; el WASM se precachea (offline) |
+| Tests              | **Vitest** (no Jest)                                                              | NestJS 12 es ESM-only y su plantilla trae Vitest; misma API que Jest      |
+| Rol técnico        | `TECHNICIAN` en código, "Técnico" en la UI                                        | Código en inglés                                                          |
+| Auth               | Access JWT en memoria (15 min) + refresh rotativo en cookie httpOnly              | Detección de reuso con gracia de 10 s; login limitado a 5/min             |
+| Prisma 7           | Generador `prisma-client` (ESM) en `apps/api/src/generated` + `PrismaPg`          | El CLI no lee `.env` solo: `prisma.config.ts` usa `process.loadEnvFile`   |
+| IA de visión       | `VisionProvider` con `fetch` directo (sin SDKs); Gemini → Groq de respaldo        | Cambiar de proveedor o modelo es solo `.env`; los modelos gratis cambian  |
+| API keys de agente | `nsk_` + 256 bits aleatorios, se guarda **SHA-256** (no argon2), `X-Agent-Key`    | Key de alta entropía: argon2 solo frenaría cada envío del agente          |
+| Equipo sin serial  | Serial provisional `SIN-SN-<MAC>`; el agente lo reemplaza al leer el real         | Serial sigue obligatorio y único; no hay que tocar la UI                  |
+| Cola del agente    | SQLite (stdlib) _write-ahead_: se guarda antes de enviar                          | Nada se pierde si se cae la API o se cierra el agente                     |
+| Historial          | Se conserva `DeviceEvent` (no `EquipmentHistory`) + columna `source`              | Renombrar no aportaba; el origen distingue web, escáner, IA y agente      |
+| Estadísticas       | Agregadas en PostgreSQL (`groupBy` + `date_trunc`), un solo `GET /api/stats`      | El cliente nunca descarga los equipos para graficar                       |
+| Zona horaria       | `APP_TIME_ZONE` (America/Mazatlan) para días, semanas, "este mes" y el Excel      | Un registro de las 6 p. m. no debe caer en el día siguiente (UTC)         |
+| Excel              | **exceljs** en el backend, mismos filtros que la lista, máx. 50 000 filas         | Encabezados, filtro y anchos reales; no depende del navegador             |
+| Gráficas           | **Recharts**, Panel cargado con `lazy()`                                          | Los técnicos en el celular no descargan Recharts                          |
+| Puertos locales    | PostgreSQL **5433**, web Docker **8088**, web dev 5173, API 3000                  | La PC del usuario ya usa 5432 (PostgreSQL nativo) y 8080                  |
+| Rol demo           | `VIEWER` ("Solo lectura"): todo GET de ADMIN, cualquier otra cosa 403 `READ_ONLY` | Demo pública para reclutadores sin riesgo de que borren datos             |
+| Tests e2e          | Supertest + PostgreSQL real (`netstock_test`), SWC (`unplugin-swc`) en Vitest     | Prueban guards, pipes y filtros reales; SWC emite la metadata de Nest     |
+| Deploy             | Render (API Docker) + Neon (PG) + Vercel (PWA con _rewrite_ `/api` → Render)      | Gratis; mismo origen → cookie `SameSite=Strict` y CORS cerrado            |
+| Health             | `/api/health/live` sin BD (Render, keep-alive); `/api/health` con BD (Docker)     | Un ping constante no debe impedir que Neon se suspenda                    |
+| Proxy y CORS       | `TRUST_PROXY` explícito (nunca `true`), `CORS_ORIGINS` vacío = cerrado            | IP real para rate limit sin permitir falsificar `X-Forwarded-For`         |
 
 ## Estructura
 
@@ -51,6 +56,7 @@ apps/api         NestJS 12 + Prisma 7 + PostgreSQL 17 (Swagger en /api/docs)
   src/agent      API keys del agente (admin) y POST /agent/devices (upsert con historial)
   src/stats      GET /stats para el Panel (solo ADMIN)
   src/branches   sucursales · src/users (solo ADMIN) · src/storage (disco local)
+  test/          e2e (Supertest) contra PostgreSQL real: flujo completo y matriz de permisos
 apps/web         React 19 + Vite 8 + Tailwind 4 + TanStack Query, PWA (vite-plugin-pwa)
   src/features/scan     escáner continuo + asignación de códigos a S/N / MAC / GPON SN + "Leer con IA"
   src/features/devices  lista con filtros, exportar a Excel, buscar escaneando, alta, detalle con historial
@@ -59,6 +65,9 @@ apps/web         React 19 + Vite 8 + Tailwind 4 + TanStack Query, PWA (vite-plug
 packages/shared  enums, etiquetas en español, schemas zod, helpers de identificadores
 scripts/         dev-certs.ps1 (HTTPS local con mkcert)
 agent/           agente MikroTik en Python (netstock_agent/, tests/, config.example.yaml, iniciar.bat)
+docs/            DEVELOPMENT.md (dev, tests, celular), DEPLOY.md (Neon + Render + Vercel), screenshots/
+.github/         ci.yml (lint, tests, e2e, build, pytest, imágenes Docker) y keep-alive.yml (ping a la demo)
+render.yaml      Blueprint de Render · apps/web/vercel.json (rewrite /api y cabeceras de seguridad)
 ```
 
 ## Comandos
@@ -68,11 +77,14 @@ npm install              # instala todo y compila packages/shared
 npm run db:up            # PostgreSQL en Docker (puerto 5433)
 npm run db:migrate       # migraciones (dev)
 npm run db:seed          # sucursal, catálogo, admin y técnico de prueba
+npm run db:seed:demo     # usuario demo (solo lectura) + ~200 equipos de ejemplo (pide SEED_DEMO_PASSWORD)
 npm run dev              # API :3000 + web :5173 (HTTPS si existe apps/web/certs)
 npm run certs            # certificado HTTPS local para probar en la WiFi
 npm run tunnel           # túnel de Cloudflare a npm run dev (redes con aislamiento de clientes)
 cd agent; .venv\Scripts\python -m pytest     # tests del agente (crear .venv: ver agent/README.md)
 npm run lint; npm run typecheck; npm test; npm run build
+npm run test:e2e         # API contra PostgreSQL real (crea y migra netstock_test; nunca toca la base de dev)
+npm run test:cov -w @netstock/api   # cobertura (apps/api/coverage)
 docker compose up -d --build   # stack completo en http://localhost:8088
 ```
 
@@ -166,6 +178,32 @@ winget, abrir una terminal nueva.
 - **Usuarios:** `lastLoginAt` (se actualiza al iniciar sesión y al renovarla) como "Último acceso" en Admin.
 - **Tests:** shared 29, api 66, web 7, agente 44 (pytest).
 
+### ✅ Fase 5 — Calidad, CI y preparación del deploy (terminada)
+
+- **Tests:** unitarios nuevos (usuarios, API keys, guards JWT/roles, límite de IA, filtro de errores, bytes
+  mágicos, env, rotación y reuso del refresh token, alta/borrado/foto de equipos) con cobertura v8
+  (auth 98 %, visión 97 %, agente 89 %, equipos 83 %). **E2E** con Supertest contra PostgreSQL real: login → alta →
+  duplicado 409 → cambio de estado → historial → Excel → panel, matriz de permisos (técnico 403 en rutas de admin,
+  demo 403 `READ_ONLY` en escrituras), cookie del refresh, uploads falsos (415) y cabeceras de seguridad.
+- **Lint:** `eslint-plugin-react-hooks` (reglas del React Compiler) y `react-refresh` en la web; 0 warnings
+  (`--max-warnings 0` en CI). Se corrigieron refs en render, `setState` en efectos, `watch` → `useWatch` y el debounce
+  de búsqueda (ahora en el handler, sin dependencias ocultas).
+- **Seguridad:** `CORS_ORIGINS` (cerrado por defecto), `TRUST_PROXY` configurable, `SWAGGER_ENABLED`, CSP,
+  `Permissions-Policy` y demás cabeceras en nginx (`security-headers.inc`) y Vercel. La API usa `PORT` si el host
+  lo inyecta.
+- **Rol `VIEWER`:** guard global (solo GET/HEAD/OPTIONS; ve rutas de ADMIN), la web oculta editar, estado, foto,
+  "Nuevo" y "Leer con IA", y muestra un aviso de cuenta demo. `canSeeAdmin` / `readOnly` en `useAuth`.
+- **Seed demo** (`prisma/demo.ts`, determinista e idempotente): usuario `demo`, sucursal Culiacán, 3 técnicos
+  (contraseña aleatoria), 200 equipos en 90 días con historial, todos los estados y orígenes.
+- **Docker:** API en 3 etapas (build, deps de producción, runtime con `dist` + `prisma`), no-root, `tini`; migraciones
+  y seed al arrancar. La imagen sigue en ~865 MB: casi todo es el CLI de Prisma (para `migrate deploy`).
+- **CI/CD:** `ci.yml` (formato, lint, typecheck, unitarios + cobertura, e2e con servicio postgres, build, pytest,
+  build de imágenes) y `keep-alive.yml` (variable `DEMO_API_URL`). README nuevo con badge, Mermaid y decisiones.
+- **Tests:** shared 29, api 102 + 28 e2e, web 7, agente 44 (pytest).
+
 ### ⏳ Pendiente
 
-- **Fase 5:** tests e2e, GitHub Actions (lint + tests), README con diagrama Mermaid y capturas, deploy.
+- Deploy real (el usuario crea las cuentas de Neon, Render y Vercel siguiendo `docs/DEPLOY.md`), llenar la tabla de
+  demo del README y tomar las capturas marcadas como "Captura pendiente".
+- Opcional: recortar la imagen de la API (quitar Prisma Studio, PGlite y los runtimes de otras bases) o correr las
+  migraciones en un paso aparte.

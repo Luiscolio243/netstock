@@ -13,6 +13,7 @@ export const STATUS_LABELS: Record<DeviceStatus, string> = {
 export const ROLE_LABELS: Record<Role, string> = {
   ADMIN: 'Administrador',
   TECHNICIAN: 'Técnico',
+  VIEWER: 'Solo lectura (demo)',
 };
 
 export const DEVICE_TYPE_LABELS: Record<DeviceType, string> = {

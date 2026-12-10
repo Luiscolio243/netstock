@@ -18,7 +18,7 @@ import {
   Search,
   X,
 } from 'lucide-react';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router';
 import { toast } from 'sonner';
 import {
@@ -32,6 +32,7 @@ import {
   StatusBadge,
 } from '../../components/ui';
 import { ApiError } from '../../lib/api';
+import { useAuth } from '../../lib/auth';
 import { formatDate } from '../../lib/format';
 import { exportDevices, lookupDevice, useBranches, useBrands, useDevices } from '../../lib/queries';
 import { BarcodeScanner } from '../scan/BarcodeScanner';
@@ -49,6 +50,7 @@ export function DevicesListPage() {
     page: Number(params.get('page') ?? 1),
   };
   const navigate = useNavigate();
+  const { readOnly } = useAuth();
   const [search, setSearch] = useState(filters.q);
   const [scanning, setScanning] = useState(false);
   const [lookingUp, setLookingUp] = useState(false);
@@ -58,20 +60,27 @@ export function DevicesListPage() {
   const { data, isLoading, isFetching } = useDevices(filters);
 
   const setFilter = (key: string, value: string) => {
-    const next = new URLSearchParams(params);
-    if (value) next.set(key, value);
-    else next.delete(key);
-    if (key !== 'page') next.delete('page');
-    setParams(next, { replace: true });
+    // Functional update: a debounced call must not overwrite filters changed in the meantime.
+    setParams(
+      (prev) => {
+        const next = new URLSearchParams(prev);
+        if (value) next.set(key, value);
+        else next.delete(key);
+        if (key !== 'page') next.delete('page');
+        return next;
+      },
+      { replace: true },
+    );
   };
 
   // Debounced search so we do not hit the API on every keystroke.
-  useEffect(() => {
-    const t = setTimeout(() => {
-      if (search !== filters.q) setFilter('q', search.trim());
-    }, 300);
-    return () => clearTimeout(t);
-  }, [search]); // only re-run when the text changes; filters come from the URL
+  const searchTimer = useRef<number | undefined>(undefined);
+  useEffect(() => () => window.clearTimeout(searchTimer.current), []);
+  const onSearchChange = (value: string) => {
+    setSearch(value);
+    window.clearTimeout(searchTimer.current);
+    searchTimer.current = window.setTimeout(() => setFilter('q', value.trim()), 300);
+  };
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
@@ -90,6 +99,7 @@ export function DevicesListPage() {
         }
       }
       const text = normalizeMac(code) ?? code.trim();
+      window.clearTimeout(searchTimer.current);
       setSearch(text);
       setFilter('q', text);
       setScanning(false);
@@ -130,12 +140,14 @@ export function DevicesListPage() {
             >
               {!exporting && <FileSpreadsheet className="size-4" aria-hidden />} Exportar
             </Button>
-            <Link
-              to="/devices/new"
-              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-brand-400"
-            >
-              <Plus className="size-4" aria-hidden /> Nuevo
-            </Link>
+            {!readOnly && (
+              <Link
+                to="/devices/new"
+                className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-brand-400"
+              >
+                <Plus className="size-4" aria-hidden /> Nuevo
+              </Link>
+            )}
           </div>
         }
       />
@@ -153,7 +165,7 @@ export function DevicesListPage() {
               placeholder="Buscar por serial, MAC, GPON SN, identity o notas"
               className="pl-9"
               value={search}
-              onChange={(e) => setSearch(e.target.value)}
+              onChange={(e) => onSearchChange(e.target.value)}
             />
           </div>
           <Button

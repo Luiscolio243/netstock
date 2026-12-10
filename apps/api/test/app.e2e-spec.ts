@@ -1,0 +1,240 @@
+import { Test } from '@nestjs/testing';
+import type { NestExpressApplication } from '@nestjs/platform-express';
+import request from 'supertest';
+import { afterAll, beforeAll, describe, expect, it } from 'vitest';
+import { AppModule } from '../src/app.module.js';
+import { configureApp } from '../src/app.setup.js';
+import { hashPassword } from '../src/auth/password.js';
+import { ENV, type Env } from '../src/config/env.js';
+import { PrismaService } from '../src/prisma/prisma.service.js';
+
+const PASSWORD = 'e2e-password-123';
+let app: NestExpressApplication;
+let prisma: PrismaService;
+const ids = { lhg: '', onu: '' };
+const tokens = { admin: '', tech: '', viewer: '' };
+let refreshCookie = '';
+
+const http = () => request(app.getHttpServer());
+const as = (role: keyof typeof tokens) => ({ Authorization: `Bearer ${tokens[role]}` });
+
+async function login(username: string) {
+  const res = await http().post('/api/auth/login').send({ username, password: PASSWORD }).expect(200);
+  return res;
+}
+
+beforeAll(async () => {
+  const moduleRef = await Test.createTestingModule({ imports: [AppModule] }).compile();
+  app = moduleRef.createNestApplication<NestExpressApplication>({ logger: ['error'] });
+  configureApp(app, app.get<Env>(ENV));
+  await app.init();
+  prisma = app.get(PrismaService);
+
+  // Fresh data for every run.
+  await prisma.$executeRawUnsafe(
+    'TRUNCATE "DeviceEvent", "Device", "RefreshToken", "AgentKey", "VisionRequest", "User", "DeviceModel", "Brand", "Branch" CASCADE',
+  );
+  const branch = await prisma.branch.create({ data: { name: 'Los Mochis', code: 'LMM' } });
+  const mikrotik = await prisma.brand.create({ data: { name: 'MikroTik' } });
+  const cdata = await prisma.brand.create({ data: { name: 'Cdata' } });
+  ids.lhg = (
+    await prisma.deviceModel.create({ data: { brandId: mikrotik.id, name: 'LHG 5', type: 'ROUTER' } })
+  ).id;
+  ids.onu = (
+    await prisma.deviceModel.create({ data: { brandId: cdata.id, name: 'ONU genérica', type: 'ONU' } })
+  ).id;
+  const passwordHash = await hashPassword(PASSWORD);
+  for (const [username, role] of [
+    ['admin', 'ADMIN'],
+    ['tecnico', 'TECHNICIAN'],
+    ['demo', 'VIEWER'],
+  ] as const) {
+    await prisma.user.create({ data: { username, name: username, role, branchId: branch.id, passwordHash } });
+  }
+
+  const adminLogin = await login('admin');
+  tokens.admin = adminLogin.body.accessToken;
+  refreshCookie = [adminLogin.headers['set-cookie']].flat()[0] as string;
+  tokens.tech = (await login('tecnico')).body.accessToken;
+  tokens.viewer = (await login('demo')).body.accessToken;
+});
+
+afterAll(async () => {
+  await app?.close();
+});
+
+describe('Technician flow: login → create → duplicate → change status → history', () => {
+  let deviceId = '';
+
+  it('creates a device from a barcode scan', async () => {
+    const res = await http()
+      .post('/api/devices')
+      .set(as('tech'))
+      .send({
+        serial: 'hd208a1b2c3',
+        mac: '488f5a010203',
+        modelId: ids.lhg,
+        status: 'DAMAGED',
+        source: 'BARCODE',
+      })
+      .expect(201);
+
+    deviceId = res.body.id;
+    expect(res.body).toMatchObject({
+      serial: 'HD208A1B2C3',
+      mac: '48:8F:5A:01:02:03',
+      status: 'DAMAGED',
+      source: 'BARCODE',
+      createdBy: { name: 'tecnico' },
+    });
+  });
+
+  it('refuses the same serial with 409 and points to the existing device', async () => {
+    const res = await http()
+      .post('/api/devices')
+      .set(as('tech'))
+      .send({ serial: 'HD208A1B2C3', modelId: ids.onu, status: 'RECOVERED' })
+      .expect(409);
+
+    expect(res.body).toMatchObject({ code: 'DEVICE_EXISTS', deviceId });
+    expect(res.body.device.serial).toBe('HD208A1B2C3');
+  });
+
+  it('finds it by serial right after a scan', async () => {
+    const res = await http()
+      .get('/api/devices/lookup')
+      .query({ serial: 'hd208a1b2c3' })
+      .set(as('tech'))
+      .expect(200);
+    expect(res.body.id).toBe(deviceId);
+  });
+
+  it('changes the status with a note', async () => {
+    const res = await http()
+      .patch(`/api/devices/${deviceId}`)
+      .set(as('tech'))
+      .send({ status: 'RECOVERED', eventNote: 'Netinstall OK', source: 'BARCODE' })
+      .expect(200);
+    expect(res.body.status).toBe('RECOVERED');
+  });
+
+  it('shows the whole history, newest first, with who and where', async () => {
+    const res = await http().get(`/api/devices/${deviceId}`).set(as('admin')).expect(200);
+
+    expect(res.body.events).toHaveLength(2);
+    expect(res.body.events[0]).toMatchObject({
+      type: 'STATUS_CHANGED',
+      fromStatus: 'DAMAGED',
+      toStatus: 'RECOVERED',
+      notes: 'Netinstall OK',
+      source: 'BARCODE',
+      actor: { username: 'tecnico' },
+    });
+    expect(res.body.events[1]).toMatchObject({ type: 'CREATED', toStatus: 'DAMAGED' });
+  });
+
+  it('exports the filtered list as .xlsx', async () => {
+    const res = await http()
+      .get('/api/devices/export')
+      .query({ status: 'RECOVERED' })
+      .set(as('tech'))
+      .expect(200);
+    expect(res.headers['content-type']).toContain('spreadsheetml');
+    expect(res.headers['x-export-count']).toBe('1');
+  });
+
+  it('counts it in the dashboard', async () => {
+    const res = await http().get('/api/stats').set(as('admin')).expect(200);
+    expect(res.body.totals).toMatchObject({ total: 1, recovered: 1 });
+  });
+});
+
+describe('Access control', () => {
+  it('requires a session', async () => {
+    await http().get('/api/devices').expect(401);
+    await http().get('/api/devices').set('Authorization', 'Bearer not-a-jwt').expect(401);
+  });
+
+  it.each([
+    ['get', '/api/users'],
+    ['post', '/api/users'],
+    ['get', '/api/agent-keys'],
+    ['get', '/api/stats'],
+    ['post', '/api/branches'],
+    ['post', '/api/catalog/brands'],
+    ['delete', '/api/devices/any-id'],
+  ] as const)('a technician gets 403 on admin endpoint %s %s', async (method, path) => {
+    await http()[method](path).set(as('tech')).send({}).expect(403);
+  });
+
+  it('the demo account can read admin screens', async () => {
+    await http().get('/api/stats').set(as('viewer')).expect(200);
+    await http().get('/api/users').set(as('viewer')).expect(200);
+    await http().get('/api/devices').set(as('viewer')).expect(200);
+  });
+
+  it.each([
+    ['post', '/api/devices'],
+    ['patch', '/api/devices/any-id'],
+    ['post', '/api/users'],
+    ['post', '/api/vision/extract'],
+    ['post', '/api/agent-keys'],
+  ] as const)('the demo account cannot write: %s %s', async (method, path) => {
+    const res = await http()[method](path).set(as('viewer')).send({}).expect(403);
+    expect(res.body.code).toBe('READ_ONLY');
+  });
+
+  it('an agent key is not a user session, and a user token is not an agent key', async () => {
+    await http().get('/api/devices').set('X-Agent-Key', 'nsk_fake').expect(401);
+    await http().get('/api/agent/ping').set(as('admin')).expect(401);
+  });
+});
+
+describe('Session and hardening', () => {
+  it('keeps the refresh token in an httpOnly, SameSite=Strict cookie scoped to /api/auth', () => {
+    expect(refreshCookie).toMatch(/^ns_refresh=/);
+    expect(refreshCookie).toMatch(/HttpOnly/i);
+    expect(refreshCookie).toMatch(/SameSite=Strict/i);
+    expect(refreshCookie).toMatch(/Path=\/api\/auth/i);
+  });
+
+  it('refreshes the session from the cookie alone', async () => {
+    const res = await http()
+      .post('/api/auth/refresh')
+      .set('Cookie', refreshCookie.split(';')[0]!)
+      .expect(200);
+    expect(res.body.accessToken).toBeTruthy();
+  });
+
+  it('rejects a wrong password without saying which part was wrong', async () => {
+    const res = await http()
+      .post('/api/auth/login')
+      .send({ username: 'admin', password: 'nope-nope' })
+      .expect(401);
+    expect(res.body.message).toBe('Usuario o contraseña incorrectos');
+  });
+
+  it('rejects a non-image upload even when it claims to be a JPEG', async () => {
+    const device = await http()
+      .post('/api/devices')
+      .set(as('tech'))
+      .send({ serial: 'CDTC0001', modelId: ids.onu, status: 'DAMAGED' })
+      .expect(201);
+    await http()
+      .post(`/api/devices/${device.body.id}/photo`)
+      .set(as('tech'))
+      .attach('photo', Buffer.from('<?php echo 1; ?>'), { filename: 'x.jpg', contentType: 'image/jpeg' })
+      .expect(415);
+  });
+
+  it('has a liveness probe that does not need the database', async () => {
+    await http().get('/api/health/live').expect(200, { status: 'ok' });
+  });
+
+  it('sends security headers and hides the framework', async () => {
+    const res = await http().get('/api/health').expect(200);
+    expect(res.headers['x-content-type-options']).toBe('nosniff');
+    expect(res.headers['x-powered-by']).toBeUndefined();
+    expect(res.headers['access-control-allow-origin']).toBeUndefined();
+  });
+});

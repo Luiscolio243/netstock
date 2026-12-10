@@ -23,6 +23,44 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
   UPLOADS_DIR: z.string().default('./uploads'),
   MAX_UPLOAD_MB: z.coerce.number().positive().max(20).default(5),
+  /**
+   * Which reverse proxies to trust for req.ip / req.secure (Express "trust proxy").
+   * Default: private-network proxies (nginx in Docker, a local tunnel). On a PaaS use the number of
+   * proxy hops in front of the API, e.g. 2 for Vercel rewrite -> Render. Never "true": any client could
+   * then fake X-Forwarded-For and dodge the rate limits.
+   */
+  // An empty value (TRUST_PROXY= in .env) means "use the default", not "trust nothing".
+  TRUST_PROXY: z.preprocess(
+    (v) => (v === '' ? undefined : v),
+    z
+      .string()
+      .trim()
+      .default('loopback, linklocal, uniquelocal')
+      .transform((v) => (/^\d+$/.test(v) ? Number(v) : v))
+      .refine((v) => v !== 'true', 'TRUST_PROXY=true is unsafe; use a hop count or an address list'),
+  ),
+  /** Comma-separated origins allowed to call the API from another site. Empty = same origin only. */
+  CORS_ORIGINS: z
+    .string()
+    .trim()
+    .default('')
+    .transform((v) =>
+      v
+        .split(',')
+        .map((o) => o.trim())
+        .filter(Boolean),
+    )
+    .pipe(z.array(z.url('CORS_ORIGINS must be full origins, e.g. https://netstock.vercel.app'))),
+  /** Interactive API docs at /api/docs. */
+  SWAGGER_ENABLED: z
+    .enum(['true', 'false'])
+    .default('true')
+    .transform((v) => v === 'true'),
+  /** Loads the demo dataset (fake devices + read-only demo user) on start-up. Never on real data. */
+  DEMO_SEED: z
+    .enum(['true', 'false'])
+    .default('false')
+    .transform((v) => v === 'true'),
   /** Wall-clock zone for dashboard days/weeks and Excel dates. Los Mochis = America/Mazatlan (UTC-7). */
   APP_TIME_ZONE: z
     .string()
@@ -64,7 +102,8 @@ export function loadEnvFile(): void {
 }
 
 export function parseEnv(source: NodeJS.ProcessEnv = process.env): Env {
-  const result = envSchema.safeParse(source);
+  // Hosts like Render inject PORT; an explicit API_PORT still wins.
+  const result = envSchema.safeParse({ ...source, API_PORT: source.API_PORT ?? source.PORT });
   if (!result.success) {
     const problems = result.error.issues.map((i) => `  - ${i.path.join('.')}: ${i.message}`).join('\n');
     throw new Error(`Invalid environment configuration:\n${problems}`);

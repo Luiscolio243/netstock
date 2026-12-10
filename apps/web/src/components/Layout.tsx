@@ -5,14 +5,14 @@ import { useAuth } from '../lib/auth';
 import { cn } from '../lib/format';
 
 export function Layout() {
-  const { user, isAdmin, logout } = useAuth();
+  const { user, canSeeAdmin, readOnly, logout } = useAuth();
   // The dashboard is meant for a PC screen: it gets the full width, the rest stays phone-sized.
   const wide = useLocation().pathname.startsWith('/dashboard');
 
   const nav = [
     { to: '/', label: 'Escanear', icon: ScanLine, end: true },
     { to: '/devices', label: 'Equipos', icon: List, end: false },
-    ...(isAdmin
+    ...(canSeeAdmin
       ? [
           { to: '/dashboard', label: 'Panel', icon: LayoutDashboard, end: false },
           { to: '/admin', label: 'Admin', icon: Settings, end: false },
@@ -67,6 +67,11 @@ export function Layout() {
         </div>
       </header>
 
+      {readOnly && (
+        <div className="border-b border-amber-500/30 bg-amber-500/10 px-4 py-2 text-center text-xs text-amber-200">
+          Cuenta demo de solo lectura: puedes explorar todo, pero no se guardan cambios.
+        </div>
+      )}
       <ScrollRestoration />
       <main className={cn('mx-auto w-full flex-1 px-4 pt-4 pb-24 sm:pb-8', wide ? 'max-w-6xl' : 'max-w-3xl')}>
         <Outlet />

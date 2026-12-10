@@ -6,7 +6,8 @@ import { Card, EmptyState, Input, PageHeader, Select, Spinner } from '../../comp
 import { ApiError } from '../../lib/api';
 import { cn } from '../../lib/format';
 import { useBranches, useStats, type StatsFilters } from '../../lib/queries';
-import { ChartCard, formatCount, HBarChart, TimelineChart } from './charts';
+import { formatCount } from './chart-tokens';
+import { ChartCard, HBarChart, TimelineChart } from './charts';
 
 /** Reserved status colors (same family as the status badges); each bar is also labeled on the axis. */
 const STATUS_COLORS: Record<DeviceStatus, string> = {

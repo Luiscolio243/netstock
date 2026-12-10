@@ -1,5 +1,7 @@
 import js from '@eslint/js';
 import prettier from 'eslint-config-prettier';
+import reactHooks from 'eslint-plugin-react-hooks';
+import reactRefresh from 'eslint-plugin-react-refresh';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
 import tseslint from 'typescript-eslint';
@@ -17,13 +19,21 @@ export default defineConfig(
   },
   js.configs.recommended,
   tseslint.configs.recommended,
+  // ---------- API, shared package and tooling (Node) ----------
   {
     files: ['apps/api/**/*.ts', 'packages/**/*.ts', '**/*.config.{ts,js}'],
     languageOptions: { globals: globals.node },
   },
+  // ---------- Web (React PWA) ----------
   {
     files: ['apps/web/src/**/*.{ts,tsx}'],
     languageOptions: { globals: globals.browser },
+    extends: [reactHooks.configs.flat['recommended-latest'], reactRefresh.configs.vite],
+  },
+  {
+    // Context providers export a hook next to the component on purpose.
+    files: ['apps/web/src/lib/**/*.tsx'],
+    rules: { 'react-refresh/only-export-components': 'off' },
   },
   {
     rules: {

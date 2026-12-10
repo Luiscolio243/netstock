@@ -9,6 +9,7 @@ import {
   type TextareaHTMLAttributes,
 } from 'react';
 import { cn } from '../lib/format';
+import { statusDot } from './status-colors';
 
 type Variant = 'primary' | 'secondary' | 'ghost' | 'danger';
 
@@ -118,14 +119,6 @@ const statusStyles: Record<DeviceStatus, string> = {
   NO_POWER: 'bg-orange-500/15 text-orange-300 ring-orange-500/30',
   NEEDS_NETINSTALL: 'bg-amber-500/15 text-amber-300 ring-amber-500/30',
   E_WASTE: 'bg-slate-500/20 text-slate-300 ring-slate-500/30',
-};
-
-export const statusDot: Record<DeviceStatus, string> = {
-  RECOVERED: 'bg-emerald-400',
-  DAMAGED: 'bg-red-400',
-  NO_POWER: 'bg-orange-400',
-  NEEDS_NETINSTALL: 'bg-amber-400',
-  E_WASTE: 'bg-slate-400',
 };
 
 export function StatusBadge({ status }: { status: DeviceStatus }) {

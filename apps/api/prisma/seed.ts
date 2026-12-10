@@ -6,6 +6,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type DeviceType } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/auth/password.js';
 import { loadEnvFile } from '../src/config/env.js';
+import { seedDemo } from './demo.js';
 
 loadEnvFile();
 
@@ -73,6 +74,9 @@ async function main(): Promise<void> {
       branchId: branch.id,
       required: false,
     });
+
+    // Public demo only: read-only account and sample devices (DEMO_SEED=true or --demo).
+    if (process.env.DEMO_SEED === 'true' || process.argv.includes('--demo')) await seedDemo(prisma);
   } finally {
     await prisma.$disconnect();
   }

@@ -6,6 +6,8 @@
 export const Role = {
   ADMIN: 'ADMIN',
   TECHNICIAN: 'TECHNICIAN',
+  /** Read-only (public demo): can see everything an admin sees, cannot change anything. */
+  VIEWER: 'VIEWER',
 } as const;
 export type Role = (typeof Role)[keyof typeof Role];
 export const ROLES = Object.values(Role) as [Role, ...Role[]];

@@ -7,7 +7,12 @@ interface AuthContextValue {
   user: UserDto | null;
   /** True while restoring the session from the refresh cookie on first load. */
   loading: boolean;
+  /** Can change catalog, users, branches and agent keys. */
   isAdmin: boolean;
+  /** Sees the admin screens and the dashboard (ADMIN, or the read-only demo account). */
+  canSeeAdmin: boolean;
+  /** Demo account: everything is visible, nothing can be saved. */
+  readOnly: boolean;
   login: (input: LoginInput) => Promise<void>;
   logout: () => Promise<void>;
 }
@@ -45,7 +50,15 @@ export function AuthProvider({ children }: { children: ReactNode }) {
   }, [clear]);
 
   const value = useMemo(
-    () => ({ user, loading, isAdmin: user?.role === 'ADMIN', login, logout }),
+    () => ({
+      user,
+      loading,
+      isAdmin: user?.role === 'ADMIN',
+      canSeeAdmin: user?.role === 'ADMIN' || user?.role === 'VIEWER',
+      readOnly: user?.role === 'VIEWER',
+      login,
+      logout,
+    }),
     [user, loading, login, logout],
   );
   return <AuthContext.Provider value={value}>{children}</AuthContext.Provider>;

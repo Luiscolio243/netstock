@@ -1,113 +1,255 @@
 # NetStock
 
-Inventario de equipos de red (ONUs Cdata/Tenda y MikroTik) para el taller de recuperación de un ISP.
-Reemplaza la captura manual en Excel por una PWA que lee las etiquetas con la cámara del celular.
+[![CI](https://github.com/Luiscolio243/netstock/actions/workflows/ci.yml/badge.svg)](https://github.com/Luiscolio243/netstock/actions/workflows/ci.yml)
+![Node 22](https://img.shields.io/badge/node-22-339933?logo=node.js&logoColor=white)
+![NestJS 12](https://img.shields.io/badge/NestJS-12-E0234E?logo=nestjs&logoColor=white)
+![React 19](https://img.shields.io/badge/React-19-61DAFB?logo=react&logoColor=black)
+![PostgreSQL 17](https://img.shields.io/badge/PostgreSQL-17-4169E1?logo=postgresql&logoColor=white)
 
-> 🚧 En construcción por fases. Listas: **Fase 1 (MVP)** API + base de datos + login con roles + CRUD de equipos + PWA con
-> escaneo de códigos de barras · **Fase 2** lectura de etiquetas con IA de visión (Gemini → Groq) · **Fase 3** agente
-> MikroTik en Python ([agent/README.md](agent/README.md)).
-> El README completo (arquitectura en Mermaid, capturas y deploy) llega en la Fase 5.
+**Inventario de equipos de red para el taller de recuperación de un ISP.** Los técnicos escanean la etiqueta del
+equipo con el celular, registran en qué estado quedó y el sistema guarda todo el historial. Si la etiqueta no se
+puede escanear, una IA de visión la lee desde una foto. Los MikroTik ni siquiera hay que escanearlos: un agente los
+detecta en la red del banco de pruebas y los registra solo.
+
+### 🔗 Demo
+
+|                |                                         |
+| -------------- | --------------------------------------- |
+| **App**        | _(pendiente: URL de Vercel)_            |
+| **API (docs)** | _(pendiente: URL de Render)_`/api/docs` |
+| **Usuario**    | `demo`                                  |
+| **Contraseña** | _(pendiente)_                           |
+
+La cuenta demo es de **solo lectura**: ve todo lo que ve un administrador (panel, listas, historial, exportar a
+Excel, administración), pero no puede guardar cambios. Tiene ~200 equipos de ejemplo de los últimos 90 días.
+
+> La API corre en el plan gratuito de Render: si nadie la usó en un rato, la primera carga puede tardar ~1 minuto.
+
+---
+
+## El problema
+
+En la sucursal de Los Mochis, los equipos que se retiran de los clientes (ONUs Cdata y Tenda, antenas y routers
+MikroTik como el LHG 5 o el RB951) llegan al taller para revisarse: unos se recuperan, otros necesitan Netinstall y
+otros van a desecho. El registro se hacía **a mano en un Excel**:
+
+- copiar un serial de 12 caracteres y una MAC por equipo, con errores de dedo frecuentes;
+- equipos repetidos sin que nadie lo notara (el mismo serial capturado dos veces, en dos fechas);
+- ningún historial: si un equipo volvía al taller, no había forma de saber qué se le hizo antes;
+- reportes armados a mano para saber cuántos equipos se recuperaron en el mes.
+
+NetStock reemplaza ese Excel por una **PWA mobile-first** que vive en el celular del técnico, un **panel** para el
+administrador y un **agente** que automatiza la captura de los MikroTik.
+
+## Funciones principales
+
+### Escaneo de etiquetas con la cámara
+
+El escáner lee **todos los códigos de la etiqueta** a la vez y sugiere cuál es el S/N, la MAC y el GPON SN; el
+técnico solo confirma. Si el serial ya existe, abre directamente la ficha del equipo para actualizar su estado.
+Funciona sin internet (el decodificador ZXing en WebAssembly queda en caché).
+
+> 📸 **Captura pendiente:** `docs/screenshots/01-escaner.gif`
+
+<!-- ![Escáner de etiquetas](docs/screenshots/01-escaner.gif) -->
+
+### Lectura con IA como respaldo
+
+Para etiquetas dañadas o sin código de barras: una foto → la API la manda a un modelo de visión (Gemini, con Groq de
+respaldo) → el formulario llega lleno. Los campos dudosos se marcan en amarillo para que el técnico los revise.
+
+> 📸 **Captura pendiente:** `docs/screenshots/02-lectura-ia.png`
+
+<!-- ![Lectura con IA](docs/screenshots/02-lectura-ia.png) -->
+
+### Ficha del equipo con historial
+
+Cada cambio queda registrado: quién, cuándo, de qué estado a cuál, qué campos cambiaron y desde dónde (escáner,
+formulario, IA o agente).
+
+> 📸 **Captura pendiente:** `docs/screenshots/03-historial.png`
+
+<!-- ![Historial del equipo](docs/screenshots/03-historial.png) -->
+
+### Lista, búsqueda y exportación a Excel
+
+Filtros por texto, estado, marca, modelo, sucursal, origen y fechas. Se puede buscar escaneando un código, y la
+lista filtrada se exporta a un `.xlsx` real (encabezados, autofiltro y fechas en hora local).
+
+> 📸 **Captura pendiente:** `docs/screenshots/04-lista.png`
+
+<!-- ![Lista de equipos](docs/screenshots/04-lista.png) -->
+
+### Panel para el administrador
+
+Totales, equipos por estado, marca, modelo y sucursal, registros por día o semana y tasa de recuperación por marca.
+Todo se agrega en PostgreSQL: el navegador nunca descarga los equipos para graficar.
+
+> 📸 **Captura pendiente:** `docs/screenshots/05-panel.png`
+
+<!-- ![Panel](docs/screenshots/05-panel.png) -->
+
+### Agente MikroTik
+
+Un programa en Python que corre en la PC del banco de pruebas: descubre los MikroTik conectados (MNDP), entra por
+API o SSH, lee serial, modelo, MAC y versión de RouterOS, y los manda a la API. Si no puede entrar, el equipo queda
+como "Requiere Netinstall". Detalles en [agent/README.md](agent/README.md).
+
+> 📸 **Captura pendiente:** `docs/screenshots/06-agente.png`
+
+<!-- ![Agente MikroTik](docs/screenshots/06-agente.png) -->
+
+## Arquitectura
+
+```mermaid
+flowchart LR
+    subgraph taller["Taller"]
+        tecnico["Técnico<br/>(celular)"]
+        admin["Administrador<br/>(PC)"]
+        mikrotik[("Equipos<br/>MikroTik")]
+        subgraph banco["PC del banco de pruebas"]
+            agente["Agente Python<br/>MNDP + API/SSH"]
+            cola[("Cola SQLite<br/>write-ahead")]
+        end
+    end
+
+    subgraph web["Vercel (o nginx en Docker)"]
+        pwa["PWA React<br/>BarcodeDetector + ZXing WASM<br/>Service Worker"]
+    end
+
+    subgraph api["Render (Docker)"]
+        nest["API NestJS<br/>JWT + roles + rate limit"]
+        vision["VisionService<br/>adaptador de proveedores"]
+        storage["StorageService<br/>fotos"]
+    end
+
+    db[("PostgreSQL<br/>Neon")]
+    gemini{{"Gemini<br/>(principal)"}}
+    groq{{"Groq<br/>(respaldo)"}}
+
+    tecnico --> pwa
+    admin --> pwa
+    pwa -- "/api (mismo origen)" --> nest
+    nest --> db
+    nest --> storage
+    nest --> vision
+    vision --> gemini
+    vision -. "si falla" .-> groq
+    mikrotik -- "MNDP UDP 5678" --> agente
+    agente -- "API / SSH" --> mikrotik
+    agente --> cola
+    cola -- "X-Agent-Key + reintentos" --> nest
+```
+
+La web y la API se sirven bajo **el mismo dominio** (nginx en Docker, el proxy de Vite en desarrollo y un _rewrite_
+de Vercel en producción). Así la cookie del refresh token puede ser `SameSite=Strict` y CORS queda cerrado.
 
 ## Stack
 
-| Capa                 | Tecnología                                                               |
-| -------------------- | ------------------------------------------------------------------------ |
-| API                  | NestJS 12 (ESM) · TypeScript · Prisma 7 · PostgreSQL 17 · Swagger        |
-| Web                  | React 19 · Vite 8 · Tailwind CSS 4 · TanStack Query · PWA (Workbox)      |
-| Lectura de etiquetas | `BarcodeDetector` nativo + ZXing WebAssembly (sin internet ni IA)        |
-| Compartido           | `packages/shared`: enums, schemas zod y validadores usados por API y web |
-| Infra                | Docker Compose · npm workspaces                                          |
+| Capa         | Tecnología                                                                           |
+| ------------ | ------------------------------------------------------------------------------------ |
+| API          | NestJS 12 (ESM) · TypeScript · Prisma 7 · PostgreSQL 17 · Swagger · exceljs          |
+| Web          | React 19 · Vite 8 · Tailwind CSS 4 · TanStack Query · React Hook Form · Recharts     |
+| PWA          | vite-plugin-pwa (Workbox) · `BarcodeDetector` nativo + ponyfill ZXing WebAssembly    |
+| Compartido   | `packages/shared`: enums, etiquetas en español, schemas **zod** usados por API y web |
+| IA de visión | Gemini y Groq (también OpenRouter) con `fetch` directo, sin SDKs                     |
+| Agente       | Python 3 · librouteros · paramiko · SQLite (stdlib) · pytest                         |
+| Calidad      | Vitest · Supertest · ESLint · Prettier · GitHub Actions                              |
+| Infra        | Docker multi-stage · Docker Compose · Render · Neon · Vercel                         |
+
+## Decisiones técnicas
+
+**Código de barras primero, IA como respaldo.** Leer un código de barras es instantáneo, gratis, exacto y funciona
+sin internet; un modelo de visión tarda segundos, tiene cuota y puede equivocarse en un carácter. Por eso el
+escáner es el camino normal y la IA solo entra cuando la etiqueta está rota o borrosa. Además, la respuesta de la IA
+nunca se guarda directo: se valida con zod (formato de MAC, GPON SN, serial), se cruza con el catálogo, y lo
+dudoso se marca para que el técnico lo confirme.
+
+**Adaptador de proveedores de IA.** Los modelos gratuitos cambian de nombre, de cuota y de disponibilidad cada pocos
+meses. `VisionService` habla con una interfaz `VisionProvider`, y cada proveedor (Gemini, Groq, OpenRouter) es una
+clase con `fetch` directo. Cambiar de proveedor o de modelo es editar `.env`, no código. Si el principal responde
+429, 5xx, tarda demasiado o devuelve JSON inválido, se intenta el de respaldo, y cada intento queda en la tabla
+`VisionRequest` (proveedor, modelo, latencia, error) para saber qué tan bien funciona cada uno.
+
+**Cola local en el agente.** La PC del banco de pruebas cambia su IP para hablar con cada MikroTik, la red del taller
+no es estable y la API puede estar dormida (plan gratuito). El agente guarda cada lectura en SQLite **antes** de
+intentar enviarla (_write-ahead_) y reintenta con _backoff_; si la API responde un error de validación, la lectura se
+aparta para revisarla. Así no se pierde un equipo ya diagnosticado aunque se caiga la red o se cierre el programa.
+
+Otras decisiones:
+
+- **zod compartido** entre API y web: las mismas reglas validan el formulario y el endpoint, y generan el esquema
+  de Swagger (`z.toJSONSchema`).
+- **Serial único con 409 útil:** un duplicado responde `DEVICE_EXISTS` con el equipo existente, y la web abre su
+  ficha en vez de mostrar un error.
+- **Serial provisional `SIN-SN-<MAC>`** para equipos sin serial legible; el agente lo reemplaza cuando lee el real.
+- **Estadísticas en la base de datos** (`groupBy` + `date_trunc` en la zona horaria del taller): un registro de las
+  6 p. m. no cae en el día siguiente por estar en UTC.
+- **El catálogo es dato, no código:** agregar una marca o modelo nuevo se hace desde Admin.
+
+## Seguridad
+
+- Contraseñas con **argon2id**. Login limitado a 5 intentos por minuto; mensaje de error que no revela si el usuario
+  existe.
+- **Access JWT** de 15 minutos en memoria + **refresh token rotativo** en cookie `httpOnly`, `SameSite=Strict`, con
+  detección de reuso (si un token ya rotado se vuelve a usar, se cierran todas las sesiones del usuario).
+- **Roles** con un guard global: ADMIN, Técnico y Solo lectura (demo). Un técnico recibe 403 en usuarios,
+  catálogo, API keys, panel y borrado; la cuenta demo recibe 403 en cualquier escritura.
+- **helmet** en la API, **CSP** y `Permissions-Policy` (cámara solo para el propio sitio) en la web, **CORS cerrado**
+  por defecto (lista blanca `CORS_ORIGINS`) y `trust proxy` explícito para que nadie falsifique su IP.
+- **Uploads** validados por tamaño y por _bytes mágicos_ (un `.php` renombrado a `.jpg` se rechaza).
+- **API keys del agente** de 256 bits; solo se guarda su SHA-256 y se muestran una sola vez.
+- Los errores internos nunca devuelven detalles (ni cadenas de conexión) al cliente.
+- Secretos solo en variables de entorno; la API no arranca con un `JWT_ACCESS_SECRET` corto.
+
+Límites conocidos: al desactivar un usuario sus sesiones se revocan al instante, pero un access token ya emitido
+sigue valiendo hasta 15 minutos. En la demo, las fotos subidas se pierden al reiniciar (disco efímero de Render; en
+producción `StorageService` se cambiaría por S3/R2).
+
+## Calidad y CI
+
+| Suite                       | Tests | Qué cubre                                                                       |
+| --------------------------- | ----: | ------------------------------------------------------------------------------- |
+| API unitarios (Vitest)      |   102 | Equipos, auth, visión, agente, usuarios, guards, panel, Excel, configuración    |
+| API e2e (Supertest + PG 17) |    28 | Login → alta → duplicado 409 → cambio de estado → historial; matriz de permisos |
+| Shared                      |    29 | Normalización de MAC/serial/GPON, clasificación de códigos, respuesta de la IA  |
+| Web                         |     7 | Asignación de códigos escaneados a S/N, MAC y GPON SN                           |
+| Agente (pytest)             |    44 | MNDP, cola SQLite, reintentos, duplicados, Netinstall                           |
+
+En cada push y pull request, [GitHub Actions](.github/workflows/ci.yml) corre: formato, ESLint sin warnings,
+typecheck, tests unitarios con cobertura, e2e contra un PostgreSQL real, build de producción, pytest del agente y
+el build de las dos imágenes Docker.
+
+## Correr en local con Docker (3 comandos)
+
+Requisitos: Git y Docker Desktop.
+
+```bash
+git clone https://github.com/Luiscolio243/netstock.git && cd netstock
+cp .env.example .env   # llena POSTGRES_PASSWORD, JWT_ACCESS_SECRET y SEED_ADMIN_PASSWORD
+docker compose up -d --build
+```
+
+Abre <http://localhost:8088> (documentación de la API en <http://localhost:8088/api/docs>) y entra con el usuario
+de `SEED_ADMIN_USERNAME`. Las migraciones y el seed corren solos al arrancar. Para cargar los datos de ejemplo,
+pon `DEMO_SEED=true` y `SEED_DEMO_PASSWORD` en `.env` antes del último comando.
+
+Modo desarrollo (hot reload), tests y cómo probar en el celular: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
+Despliegue gratuito paso a paso: [docs/DEPLOY.md](docs/DEPLOY.md).
 
 ## Estructura
 
 ```
-apps/api        API REST (NestJS + Prisma)
-apps/web        PWA (React + Vite)
-packages/shared Schemas zod, enums y helpers compartidos
-agent/          Agente MikroTik en Python: MNDP + API/SSH → NetStock, con cola offline
+apps/api         API REST: NestJS + Prisma (auth, devices, catalog, vision, agent, stats, users…)
+  prisma/        schema, migraciones, seed idempotente y datos demo
+  test/          e2e contra PostgreSQL real
+apps/web         PWA: React + Vite (scan, devices, dashboard, admin)
+packages/shared  schemas zod, enums, etiquetas y helpers de identificadores
+agent/           agente MikroTik en Python, con su cola offline y tests
+.github/         CI y keep-alive de la demo
+render.yaml      Blueprint de Render (API)  ·  apps/web/vercel.json (web)
 ```
 
-## Correr en local
+## Autor
 
-Requisitos: Node 22.12+, Docker Desktop.
-
-```bash
-cp .env.example .env        # y llena JWT_ACCESS_SECRET, POSTGRES_PASSWORD y SEED_ADMIN_PASSWORD
-```
-
-**Opción A — todo en Docker** (lo más parecido a producción):
-
-```bash
-docker compose up -d --build
-# Web: http://localhost:8088   ·  API docs: http://localhost:8088/api/docs
-```
-
-**Opción B — modo desarrollo** (hot reload):
-
-```bash
-npm install
-npm run db:up          # solo PostgreSQL en Docker
-npm run db:migrate     # aplica migraciones
-npm run db:seed        # sucursal Los Mochis, catálogo, admin y técnico de prueba
-npm run dev            # API :3000 + Web :5173
-```
-
-## Probar en el celular
-
-La cámara del navegador solo funciona con **HTTPS** (o en `localhost`). Hay dos formas:
-
-### Opción 1 — misma red WiFi, certificado local (recomendada para el día a día)
-
-Una sola vez en la PC:
-
-```powershell
-winget install --id FiloSottile.mkcert -e
-npm run certs     # crea apps/web/certs/ con un certificado para localhost y las IP de la PC
-```
-
-Una sola vez en el celular, instala la autoridad certificadora `apps/web/certs/netstock-dev-ca.crt` (pásala por cable USB, correo o WhatsApp a ti mismo):
-
-- **Android:** Ajustes → Seguridad → Cifrado y credenciales → Instalar un certificado → **Certificado de CA**.
-- **iPhone:** abre el archivo → Ajustes → Perfil descargado → Instalar; luego Ajustes → General → Información → **Ajustes de confianza de certificados** → activa "mkcert".
-
-Cada vez:
-
-```powershell
-npm run dev       # la terminal muestra https://<IP-de-tu-PC>:5173
-```
-
-Abre esa URL en el celular. **Si no carga (tiempo agotado)**, tu WiFi aísla a los equipos entre sí (pasa en redes abiertas tipo hotspot o de invitados): usa la Opción 2. Si Windows pregunta por el Firewall, permite a Node.js en **redes privadas** (y asegúrate de que tu WiFi esté marcada como red privada). Si la IP de la PC cambia, vuelve a correr `npm run certs`.
-
-> El certificado solo sirve en tu red y la CA queda solo en tus dispositivos: no la compartas. `apps/web/certs/` está en `.gitignore`.
-
-### Opción 2 — túnel de Cloudflare (funciona en cualquier red, sin instalar nada en el celular)
-
-```powershell
-winget install --id Cloudflare.cloudflared
-```
-
-Con `npm run dev` corriendo (y el certificado de `npm run certs`), en otra terminal:
-
-```powershell
-npm run tunnel
-```
-
-O, si usas el stack de Docker (`http://localhost:8088`): `cloudflared tunnel --url http://localhost:8088`.
-
-Abre en el celular la URL `https://….trycloudflare.com` que imprime. La URL es pública mientras el túnel esté abierto (protegida por el login); ciérralo con `Ctrl+C` al terminar. Si PowerShell no reconoce `cloudflared` justo después de instalarlo, abre una terminal nueva.
-
-En ambos casos usa **Agregar a pantalla de inicio** para instalar la PWA.
-
-> Puertos usados: web Docker `8088`, web dev `5173`, API `3000`, PostgreSQL `5433` (para no chocar con un PostgreSQL instalado en Windows en `5432`).
-
-## Scripts
-
-| Comando             | Qué hace                                       |
-| ------------------- | ---------------------------------------------- |
-| `npm run dev`       | API + web + shared en modo watch               |
-| `npm test`          | Tests unitarios (Vitest) de todos los paquetes |
-| `npm run lint`      | ESLint en todo el monorepo                     |
-| `npm run typecheck` | Chequeo de tipos de todos los paquetes         |
-| `npm run build`     | Build de producción                            |
-| `npm run certs`     | Certificado HTTPS local para probar en la WiFi |
-| `npm run tunnel`    | Túnel de Cloudflare hacia `npm run dev`        |
+Hecho por [@Luiscolio243](https://github.com/Luiscolio243).

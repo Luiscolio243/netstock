@@ -15,10 +15,12 @@ import {
   type ScannedCode,
 } from './assign';
 import { AiLabelReader } from './AiLabelReader';
+import { useAuth } from '../../lib/auth';
 import { BarcodeScanner } from './BarcodeScanner';
 
 export function ScanPage() {
   const navigate = useNavigate();
+  const { readOnly } = useAuth();
   const [codes, setCodes] = useState<ScannedCode[]>([]);
   const [resetKey, setResetKey] = useState(0);
   const [manual, setManual] = useState('');
@@ -134,7 +136,8 @@ export function ScanPage() {
         </Button>
       </Card>
 
-      <AiLabelReader disabled={busy} onBusyChange={setAiBusy} onRead={proceed} />
+      {/* Reading a label with AI spends provider quota: not offered to the read-only demo account. */}
+      {!readOnly && <AiLabelReader disabled={busy} onBusyChange={setAiBusy} onRead={proceed} />}
 
       <Card>
         <form onSubmit={submitManual} className="space-y-2">

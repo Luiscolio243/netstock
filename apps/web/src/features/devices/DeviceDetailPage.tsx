@@ -38,7 +38,7 @@ export function DeviceDetailPage() {
     source?: 'BARCODE' | 'MANUAL' | 'AI_VISION';
   } | null;
   const fromScan = navState?.fromScan;
-  const { isAdmin } = useAuth();
+  const { isAdmin, readOnly } = useAuth();
   const { data: device, isLoading, error } = useDevice(id);
   const { update, remove } = useDeviceMutations();
   const [status, setStatus] = useState<DeviceStatus | undefined>();
@@ -101,12 +101,14 @@ export function DeviceDetailPage() {
             <StatusBadge status={device.status} />
           </div>
         </div>
-        <Link
-          to={`/devices/${device.id}/edit`}
-          className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 px-3 py-2 text-sm font-medium hover:bg-slate-800"
-        >
-          <Pencil className="size-4" aria-hidden /> Editar
-        </Link>
+        {!readOnly && (
+          <Link
+            to={`/devices/${device.id}/edit`}
+            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 px-3 py-2 text-sm font-medium hover:bg-slate-800"
+          >
+            <Pencil className="size-4" aria-hidden /> Editar
+          </Link>
+        )}
       </div>
 
       {isPlaceholderSerial(device.serial) && (
@@ -163,34 +165,41 @@ export function DeviceDetailPage() {
         )}
       </Card>
 
-      <Card className="space-y-3">
-        <h2 className="font-semibold">Actualizar estado</h2>
-        <StatusPicker value={status ?? device.status} onChange={setStatus} name="quick-status" />
-        <Field label="Nota de la revisión (opcional)" htmlFor="event-note">
-          <Textarea
-            id="event-note"
-            rows={2}
-            value={note}
-            onChange={(e) => setNote(e.target.value)}
-            placeholder="Ej. Se hizo Netinstall, quedó OK"
-          />
-        </Field>
-        <div className="grid grid-cols-2 gap-2">
-          <Button variant="secondary" loading={update.isPending && !status} onClick={() => save()}>
-            <CheckCheck className="size-4" aria-hidden /> Revisado
-          </Button>
-          <Button
-            disabled={!status || status === device.status}
-            loading={update.isPending && Boolean(status)}
-            onClick={() => save(status)}
-          >
-            Guardar estado
-          </Button>
-        </div>
-      </Card>
+      {!readOnly && (
+        <Card className="space-y-3">
+          <h2 className="font-semibold">Actualizar estado</h2>
+          <StatusPicker value={status ?? device.status} onChange={setStatus} name="quick-status" />
+          <Field label="Nota de la revisión (opcional)" htmlFor="event-note">
+            <Textarea
+              id="event-note"
+              rows={2}
+              value={note}
+              onChange={(e) => setNote(e.target.value)}
+              placeholder="Ej. Se hizo Netinstall, quedó OK"
+            />
+          </Field>
+          <div className="grid grid-cols-2 gap-2">
+            <Button variant="secondary" loading={update.isPending && !status} onClick={() => save()}>
+              <CheckCheck className="size-4" aria-hidden /> Revisado
+            </Button>
+            <Button
+              disabled={!status || status === device.status}
+              loading={update.isPending && Boolean(status)}
+              onClick={() => save(status)}
+            >
+              Guardar estado
+            </Button>
+          </div>
+        </Card>
+      )}
 
       <Card>
-        <DevicePhoto deviceId={device.id} hasPhoto={device.hasPhoto} version={device.updatedAt} />
+        <DevicePhoto
+          deviceId={device.id}
+          hasPhoto={device.hasPhoto}
+          version={device.updatedAt}
+          readOnly={readOnly}
+        />
       </Card>
 
       <Card>

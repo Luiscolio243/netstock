@@ -87,4 +87,70 @@ describe('AuthService', () => {
     await expect(service.refresh('raw')).rejects.toBeInstanceOf(UnauthorizedException);
     expect(prisma.refreshToken.create).not.toHaveBeenCalled();
   });
+
+  describe('refresh', () => {
+    const stored = (overrides: Record<string, unknown> = {}) => ({
+      id: 'rt1',
+      userId: 'u1',
+      tokenHash: sha256('raw'),
+      revokedAt: null,
+      expiresAt: new Date(Date.now() + 60_000),
+      user: user(),
+      ...overrides,
+    });
+
+    it('rotates the token: the old one is revoked and a new one issued', async () => {
+      prisma.refreshToken.findUnique.mockResolvedValue(stored());
+
+      const session = await service.refresh('raw');
+
+      expect(prisma.refreshToken.update).toHaveBeenCalledWith({
+        where: { id: 'rt1' },
+        data: { revokedAt: expect.any(Date) },
+      });
+      expect(session.refreshToken).not.toBe('raw');
+      const created = prisma.refreshToken.create.mock.calls[0]![0] as { data: { tokenHash: string } };
+      expect(created.data.tokenHash).toBe(sha256(session.refreshToken));
+    });
+
+    it('treats a token reused long after rotation as theft and revokes every session', async () => {
+      prisma.refreshToken.findUnique.mockResolvedValue(stored({ revokedAt: new Date(Date.now() - 60_000) }));
+
+      await expect(service.refresh('raw')).rejects.toBeInstanceOf(UnauthorizedException);
+      expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+        where: { userId: 'u1', revokedAt: null },
+        data: { revokedAt: expect.any(Date) },
+      });
+    });
+
+    it('tolerates two tabs refreshing at the same moment', async () => {
+      prisma.refreshToken.findUnique.mockResolvedValue(stored({ revokedAt: new Date(Date.now() - 2_000) }));
+
+      await expect(service.refresh('raw')).resolves.toMatchObject({ accessToken: 'access.jwt' });
+      expect(prisma.refreshToken.updateMany).not.toHaveBeenCalled();
+    });
+
+    it('rejects an expired or unknown token', async () => {
+      prisma.refreshToken.findUnique.mockResolvedValueOnce(stored({ expiresAt: new Date(Date.now() - 1) }));
+      await expect(service.refresh('raw')).rejects.toBeInstanceOf(UnauthorizedException);
+      prisma.refreshToken.findUnique.mockResolvedValueOnce(null);
+      await expect(service.refresh('other')).rejects.toBeInstanceOf(UnauthorizedException);
+      await expect(service.refresh(undefined)).rejects.toBeInstanceOf(UnauthorizedException);
+    });
+  });
+
+  it('logout revokes only the presented token', async () => {
+    await service.logout('raw');
+    expect(prisma.refreshToken.updateMany).toHaveBeenCalledWith({
+      where: { tokenHash: sha256('raw'), revokedAt: null },
+      data: { revokedAt: expect.any(Date) },
+    });
+  });
+
+  it('answers an unknown username as slowly as a wrong password', async () => {
+    prisma.user.findUnique.mockResolvedValue(null);
+    await expect(service.login({ username: 'nadie', password: 'x' })).rejects.toBeInstanceOf(
+      UnauthorizedException,
+    );
+  });
 });

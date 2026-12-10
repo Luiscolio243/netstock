@@ -23,23 +23,21 @@ export function BarcodeScanner({
   const seenRef = useRef(new Set<string>());
   const onCodeRef = useRef(onCode);
   const pausedRef = useRef(paused);
-  const [state, setState] = useState<CameraState>('starting');
+  const [state, setState] = useState<CameraState>(() =>
+    !window.isSecureContext ? 'insecure' : !navigator.mediaDevices?.getUserMedia ? 'unavailable' : 'starting',
+  );
   const [engine, setEngine] = useState<DetectorInfo['engine'] | null>(null);
   const [torchAvailable, setTorchAvailable] = useState(false);
   const [torchOn, setTorchOn] = useState(false);
 
-  onCodeRef.current = onCode;
-  pausedRef.current = paused;
+  // Latest callback and pause flag for the scan loop, without restarting the camera.
+  useEffect(() => {
+    onCodeRef.current = onCode;
+    pausedRef.current = paused;
+  }, [onCode, paused]);
 
   useEffect(() => {
-    if (!window.isSecureContext) {
-      setState('insecure');
-      return;
-    }
-    if (!navigator.mediaDevices?.getUserMedia) {
-      setState('unavailable');
-      return;
-    }
+    if (!window.isSecureContext || !navigator.mediaDevices?.getUserMedia) return;
 
     let stream: MediaStream | null = null;
     let timer: number | undefined;

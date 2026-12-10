@@ -1,6 +1,6 @@
 import { DEVICE_STATUSES, STATUS_LABELS, type DeviceStatus } from '@netstock/shared';
 import { cn } from '../lib/format';
-import { statusDot } from './ui';
+import { statusDot } from './status-colors';
 
 /** Large tap targets instead of a <select>: picking a status is the most frequent action in the workshop. */
 export function StatusPicker({

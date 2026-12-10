@@ -8,7 +8,7 @@ import {
 } from '@netstock/shared';
 import { Camera, ImageOff, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
-import { Controller, useForm } from 'react-hook-form';
+import { Controller, useForm, useWatch } from 'react-hook-form';
 import { StatusPicker } from '../../components/StatusPicker';
 import { Button, Card, Field, Input, Select, Spinner, Textarea } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
@@ -65,29 +65,24 @@ export function DeviceForm({
     [brands, initial.modelId, brandHint],
   );
   const [brandEdited, setBrandEdited] = useState(false);
-  const [brandId, setBrandId] = useState('');
+  // The user's pick wins; until then the brand follows the model being edited (or the AI hint).
+  const [pickedBrandId, setBrandId] = useState<string | null>(null);
+  const brandId = pickedBrandId ?? initialBrandId;
   const [extras, setExtras] = useState<ExtraRow[]>(
     Object.entries(initial.extraIds ?? {}).map(([key, value]) => ({ key, value })),
   );
   const [photo, setPhoto] = useState<Blob | null>(labelPhoto);
   const [attachPhoto, setAttachPhoto] = useState(true);
-  const [photoPreview, setPhotoPreview] = useState<string | null>(null);
   const photoIsLabel = Boolean(labelPhoto && photo === labelPhoto);
 
-  useEffect(() => setBrandId((current) => current || initialBrandId), [initialBrandId]);
   // One object URL per photo, revoked when the photo changes or the form unmounts.
-  useEffect(() => {
-    if (!photo) return setPhotoPreview(null);
-    const url = URL.createObjectURL(photo);
-    setPhotoPreview(url);
-    return () => URL.revokeObjectURL(url);
-  }, [photo]);
+  const photoPreview = useMemo(() => (photo ? URL.createObjectURL(photo) : null), [photo]);
+  useEffect(() => () => void (photoPreview && URL.revokeObjectURL(photoPreview)), [photoPreview]);
 
   const {
     register,
     control,
     handleSubmit,
-    watch,
     setValue,
     formState: { errors, isSubmitting, dirtyFields },
   } = useForm<CreateDeviceInput, unknown, CreateDeviceData>({
@@ -105,14 +100,14 @@ export function DeviceForm({
   });
 
   // Users without a branch get the first active one preselected once the list arrives.
-  const branchValue = watch('branchId');
+  const branchValue = useWatch({ control, name: 'branchId' });
   useEffect(() => {
     const first = branches?.find((b) => b.active);
     if (!branchValue && first) setValue('branchId', first.id);
   }, [branches, branchValue, setValue]);
 
   const brand = brands?.find((b) => b.id === brandId);
-  const serial = watch('serial');
+  const serial = useWatch({ control, name: 'serial' });
   const serialLooksOff = Boolean(
     serial && brand?.serialPattern && !matchesSerialPattern(serial, brand.serialPattern),
   );

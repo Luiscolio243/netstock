@@ -9,8 +9,8 @@ import { ENV, type Env } from './config/env.js';
 
 async function bootstrap(): Promise<void> {
   const app = await NestFactory.create<NestExpressApplication>(AppModule);
-  configureApp(app);
   const env = app.get<Env>(ENV);
+  configureApp(app, env);
 
   const swagger = new DocumentBuilder()
     .setTitle('NetStock API')
@@ -19,7 +19,9 @@ async function bootstrap(): Promise<void> {
     .addBearerAuth()
     .addApiKey({ type: 'apiKey', in: 'header', name: 'X-Agent-Key' }, 'agent-key')
     .build();
-  SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, swagger));
+  if (env.SWAGGER_ENABLED) {
+    SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, swagger));
+  }
 
   await app.listen(env.API_PORT, '0.0.0.0');
   Logger.log(`API ready on http://localhost:${env.API_PORT}/api (docs: /api/docs)`, 'Bootstrap');

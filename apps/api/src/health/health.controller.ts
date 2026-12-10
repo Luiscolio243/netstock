@@ -9,7 +9,18 @@ import { PrismaService } from '../prisma/prisma.service.js';
 export class HealthController {
   constructor(private readonly prisma: PrismaService) {}
 
-  /** Used by the Docker healthcheck and uptime monitors. */
+  /**
+   * Liveness only: answers without touching the database. Used by Render's health check and the
+   * keep-alive ping, so they keep the API warm without stopping Neon from scaling to zero.
+   */
+  @Public()
+  @SkipThrottle()
+  @Get('live')
+  live(): { status: 'ok' } {
+    return { status: 'ok' };
+  }
+
+  /** Readiness (API + database). Used by the Docker healthcheck. */
   @Public()
   @SkipThrottle()
   @Get()
