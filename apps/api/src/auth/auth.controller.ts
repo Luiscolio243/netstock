@@ -1,4 +1,14 @@
-import { Body, Controller, Get, HttpCode, NotFoundException, Post, Req, Res } from '@nestjs/common';
+import {
+  Body,
+  Controller,
+  Get,
+  HttpCode,
+  NotFoundException,
+  Post,
+  Req,
+  Res,
+  UseGuards,
+} from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import { Throttle } from '@nestjs/throttler';
 import type { Request, Response } from 'express';
@@ -9,6 +19,7 @@ import { toUserDto } from '../users/user.mapper.js';
 import { AuthService, type IssuedSession } from './auth.service.js';
 import type { AuthUser } from './auth.types.js';
 import { CurrentUser, Public } from './decorators.js';
+import { LoginRateLimitGuard } from './login-rate-limit.guard.js';
 
 export const REFRESH_COOKIE = 'ns_refresh';
 const COOKIE_PATH = '/api/auth';
@@ -23,6 +34,7 @@ export class AuthController {
 
   @Public()
   @Throttle({ default: { limit: 5, ttl: 60_000 } })
+  @UseGuards(LoginRateLimitGuard)
   @Post('login')
   @HttpCode(200)
   @ApiZodBody(loginSchema)

@@ -26,9 +26,11 @@ services:
         sync: false
       - key: JWT_ACCESS_SECRET
         generateValue: true
-      # Browser → Vercel (rewrite) → Render proxy → API: two trusted hops for the real client IP.
+      # Measured on Render: Vercel (rewrite) → Cloudflare → Render load balancer → local proxy → API.
+      # 4 trusted hops give the browser IP that Vercel writes. Calls straight to this host can forge
+      # X-Forwarded-For; the per-username login limit covers that case.
       - key: TRUST_PROXY
-        value: '2'
+        value: '4'
       - key: SWAGGER_ENABLED
         value: 'true'
       - key: APP_TIME_ZONE

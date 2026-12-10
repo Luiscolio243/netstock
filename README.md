@@ -13,12 +13,12 @@ detecta en la red del banco de pruebas y los registra solo.
 
 ### 🔗 Demo
 
-|                |                                         |
-| -------------- | --------------------------------------- |
-| **App**        | _(pendiente: URL de Vercel)_            |
-| **API (docs)** | _(pendiente: URL de Render)_`/api/docs` |
-| **Usuario**    | `demo`                                  |
-| **Contraseña** | _(pendiente)_                           |
+|                |                                                   |
+| -------------- | ------------------------------------------------- |
+| **App**        | <https://netstock-alpha.vercel.app>               |
+| **API (docs)** | <https://netstock-api-kdrk.onrender.com/api/docs> |
+| **Usuario**    | `demo`                                            |
+| **Contraseña** | `12345678`                                        |
 
 La cuenta demo es de **solo lectura**: ve todo lo que ve un administrador (panel, listas, historial, exportar a
 Excel, administración), pero no puede guardar cambios. Tiene ~200 equipos de ejemplo de los últimos 90 días.

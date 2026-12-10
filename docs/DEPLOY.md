@@ -21,7 +21,9 @@ pierden al reiniciar.
 2. En **Connect**, **apaga "Connection pooling"** y copia la cadena de conexión. Debe verse así (sin `-pooler` en el
    host):
    `postgresql://usuario:contraseña@ep-xxxx.us-west-2.aws.neon.tech/neondb?sslmode=require`
-   Las migraciones de Prisma necesitan la conexión directa.
+   Las migraciones de Prisma necesitan la conexión directa. Elige el formato **"Connection string"**: los formatos
+   ".env" y "psql" agregan `DATABASE_URL=`, `psql` o comillas, y Prisma responde **P1013** ("the scheme is not
+   recognized"). Quita también `&channel_binding=require`.
 
 ## 2. Render (API)
 
@@ -33,7 +35,8 @@ pierden al reiniciar.
    - `GEMINI_API_KEY` y `GROQ_API_KEY`: opcionales; sin ellas el botón "Leer con IA" no aparece.
    - `JWT_ACCESS_SECRET` lo genera Render solo.
 3. **Apply**. El primer build tarda unos minutos. Al terminar, abre `https://<tu-servicio>.onrender.com/api/health`:
-   debe responder `{"status":"ok","db":"up"}`.
+   debe responder `{"status":"ok","db":"up"}`. Si después cambias una variable en **Environment**, guarda con
+   **"Save, rebuild, and deploy"**: "Save only" no reinicia la API.
 4. Si Render le puso otro nombre al servicio (por ejemplo `netstock-api-x1y2`), cambia la URL del primer _rewrite_ en
    [`apps/web/vercel.json`](../apps/web/vercel.json) y haz commit.
 
@@ -55,10 +58,13 @@ Las 750 h gratis de Render alcanzan para tenerla encendida todo el mes.
 
 - Entra como `demo`: se ve el aviso de solo lectura, el Panel tiene datos y no aparecen botones de editar.
 - `https://<vercel>/api/docs` muestra Swagger (ponle `SWAGGER_ENABLED=false` en Render si prefieres ocultarlo).
-- **IP real del cliente** (`TRUST_PROXY=2`): desde el celular con datos móviles, intenta entrar 6 veces con una
-  contraseña incorrecta hasta ver "Demasiados intentos. Espera un minuto."; luego entra desde la PC. Si la PC entra normal, el límite es
-  por cliente y el valor es correcto. Si la PC también está bloqueada, todos se ven con la misma IP: sube
-  `TRUST_PROXY` a `3` en Render.
+- **IP real del cliente** (`TRUST_PROXY=4`): la cadena medida es Vercel → Cloudflare → balanceador de Render → proxy
+  local → API, así que la IP del navegador queda 4 saltos atrás. Para comprobarlo, intenta entrar 6 veces seguidas con
+  un usuario inventado desde la web: el 6.º intento debe responder "Demasiados intentos. Espera un minuto.". Si nunca se
+  bloquea, la API ve una IP distinta en cada intento (valor muy bajo); si bloquea a clientes distintos a la vez, el
+  valor es muy alto.
+- Quien llame directo al host de Render (sin Vercel) puede falsificar `X-Forwarded-For` y saltarse el límite por IP.
+  Por eso el login también tiene un límite **por usuario** (10 intentos por minuto) que no depende de la IP.
 
 ## Despliegues siguientes
 

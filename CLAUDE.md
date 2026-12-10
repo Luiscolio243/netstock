@@ -19,30 +19,31 @@ el sistema guarda el historial. Proyecto de portafolio (Full Stack Jr / Backend 
 
 ## Decisiones técnicas (no cambiarlas sin preguntar)
 
-| Tema               | Decisión                                                                          | Motivo                                                                    |
-| ------------------ | --------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Validación         | **zod** en `packages/shared` (no class-validator)                                 | Mismas reglas en API y web; Swagger con `z.toJSONSchema`                  |
-| Contraseñas        | **argon2id** (no bcrypt)                                                          | Recomendación actual de OWASP                                             |
-| Lector de etiqueta | `BarcodeDetector` nativo + ponyfill **ZXing WASM** (no html5-qrcode)              | html5-qrcode sin mantenimiento desde 2023; el WASM se precachea (offline) |
-| Tests              | **Vitest** (no Jest)                                                              | NestJS 12 es ESM-only y su plantilla trae Vitest; misma API que Jest      |
-| Rol técnico        | `TECHNICIAN` en código, "Técnico" en la UI                                        | Código en inglés                                                          |
-| Auth               | Access JWT en memoria (15 min) + refresh rotativo en cookie httpOnly              | Detección de reuso con gracia de 10 s; login limitado a 5/min             |
-| Prisma 7           | Generador `prisma-client` (ESM) en `apps/api/src/generated` + `PrismaPg`          | El CLI no lee `.env` solo: `prisma.config.ts` usa `process.loadEnvFile`   |
-| IA de visión       | `VisionProvider` con `fetch` directo (sin SDKs); Gemini → Groq de respaldo        | Cambiar de proveedor o modelo es solo `.env`; los modelos gratis cambian  |
-| API keys de agente | `nsk_` + 256 bits aleatorios, se guarda **SHA-256** (no argon2), `X-Agent-Key`    | Key de alta entropía: argon2 solo frenaría cada envío del agente          |
-| Equipo sin serial  | Serial provisional `SIN-SN-<MAC>`; el agente lo reemplaza al leer el real         | Serial sigue obligatorio y único; no hay que tocar la UI                  |
-| Cola del agente    | SQLite (stdlib) _write-ahead_: se guarda antes de enviar                          | Nada se pierde si se cae la API o se cierra el agente                     |
-| Historial          | Se conserva `DeviceEvent` (no `EquipmentHistory`) + columna `source`              | Renombrar no aportaba; el origen distingue web, escáner, IA y agente      |
-| Estadísticas       | Agregadas en PostgreSQL (`groupBy` + `date_trunc`), un solo `GET /api/stats`      | El cliente nunca descarga los equipos para graficar                       |
-| Zona horaria       | `APP_TIME_ZONE` (America/Mazatlan) para días, semanas, "este mes" y el Excel      | Un registro de las 6 p. m. no debe caer en el día siguiente (UTC)         |
-| Excel              | **exceljs** en el backend, mismos filtros que la lista, máx. 50 000 filas         | Encabezados, filtro y anchos reales; no depende del navegador             |
-| Gráficas           | **Recharts**, Panel cargado con `lazy()`                                          | Los técnicos en el celular no descargan Recharts                          |
-| Puertos locales    | PostgreSQL **5433**, web Docker **8088**, web dev 5173, API 3000                  | La PC del usuario ya usa 5432 (PostgreSQL nativo) y 8080                  |
-| Rol demo           | `VIEWER` ("Solo lectura"): todo GET de ADMIN, cualquier otra cosa 403 `READ_ONLY` | Demo pública para reclutadores sin riesgo de que borren datos             |
-| Tests e2e          | Supertest + PostgreSQL real (`netstock_test`), SWC (`unplugin-swc`) en Vitest     | Prueban guards, pipes y filtros reales; SWC emite la metadata de Nest     |
-| Deploy             | Render (API Docker) + Neon (PG) + Vercel (PWA con _rewrite_ `/api` → Render)      | Gratis; mismo origen → cookie `SameSite=Strict` y CORS cerrado            |
-| Health             | `/api/health/live` sin BD (Render, keep-alive); `/api/health` con BD (Docker)     | Un ping constante no debe impedir que Neon se suspenda                    |
-| Proxy y CORS       | `TRUST_PROXY` explícito (nunca `true`), `CORS_ORIGINS` vacío = cerrado            | IP real para rate limit sin permitir falsificar `X-Forwarded-For`         |
+| Tema               | Decisión                                                                            | Motivo                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Validación         | **zod** en `packages/shared` (no class-validator)                                   | Mismas reglas en API y web; Swagger con `z.toJSONSchema`                  |
+| Contraseñas        | **argon2id** (no bcrypt)                                                            | Recomendación actual de OWASP                                             |
+| Lector de etiqueta | `BarcodeDetector` nativo + ponyfill **ZXing WASM** (no html5-qrcode)                | html5-qrcode sin mantenimiento desde 2023; el WASM se precachea (offline) |
+| Tests              | **Vitest** (no Jest)                                                                | NestJS 12 es ESM-only y su plantilla trae Vitest; misma API que Jest      |
+| Rol técnico        | `TECHNICIAN` en código, "Técnico" en la UI                                          | Código en inglés                                                          |
+| Auth               | Access JWT en memoria (15 min) + refresh rotativo en cookie httpOnly                | Detección de reuso con gracia de 10 s; login limitado a 5/min             |
+| Prisma 7           | Generador `prisma-client` (ESM) en `apps/api/src/generated` + `PrismaPg`            | El CLI no lee `.env` solo: `prisma.config.ts` usa `process.loadEnvFile`   |
+| IA de visión       | `VisionProvider` con `fetch` directo (sin SDKs); Gemini → Groq de respaldo          | Cambiar de proveedor o modelo es solo `.env`; los modelos gratis cambian  |
+| API keys de agente | `nsk_` + 256 bits aleatorios, se guarda **SHA-256** (no argon2), `X-Agent-Key`      | Key de alta entropía: argon2 solo frenaría cada envío del agente          |
+| Equipo sin serial  | Serial provisional `SIN-SN-<MAC>`; el agente lo reemplaza al leer el real           | Serial sigue obligatorio y único; no hay que tocar la UI                  |
+| Cola del agente    | SQLite (stdlib) _write-ahead_: se guarda antes de enviar                            | Nada se pierde si se cae la API o se cierra el agente                     |
+| Historial          | Se conserva `DeviceEvent` (no `EquipmentHistory`) + columna `source`                | Renombrar no aportaba; el origen distingue web, escáner, IA y agente      |
+| Estadísticas       | Agregadas en PostgreSQL (`groupBy` + `date_trunc`), un solo `GET /api/stats`        | El cliente nunca descarga los equipos para graficar                       |
+| Zona horaria       | `APP_TIME_ZONE` (America/Mazatlan) para días, semanas, "este mes" y el Excel        | Un registro de las 6 p. m. no debe caer en el día siguiente (UTC)         |
+| Excel              | **exceljs** en el backend, mismos filtros que la lista, máx. 50 000 filas           | Encabezados, filtro y anchos reales; no depende del navegador             |
+| Gráficas           | **Recharts**, Panel cargado con `lazy()`                                            | Los técnicos en el celular no descargan Recharts                          |
+| Puertos locales    | PostgreSQL **5433**, web Docker **8088**, web dev 5173, API 3000                    | La PC del usuario ya usa 5432 (PostgreSQL nativo) y 8080                  |
+| Rol demo           | `VIEWER` ("Solo lectura"): todo GET de ADMIN, cualquier otra cosa 403 `READ_ONLY`   | Demo pública para reclutadores sin riesgo de que borren datos             |
+| Tests e2e          | Supertest + PostgreSQL real (`netstock_test`), SWC (`unplugin-swc`) en Vitest       | Prueban guards, pipes y filtros reales; SWC emite la metadata de Nest     |
+| Deploy             | Render (API Docker) + Neon (PG) + Vercel (PWA con _rewrite_ `/api` → Render)        | Gratis; mismo origen → cookie `SameSite=Strict` y CORS cerrado            |
+| Health             | `/api/health/live` sin BD (Render, keep-alive); `/api/health` con BD (Docker)       | Un ping constante no debe impedir que Neon se suspenda                    |
+| Proxy y CORS       | `TRUST_PROXY` explícito (nunca `true`; 4 en Render), `CORS_ORIGINS` vacío = cerrado | IP real para rate limit; medido: Vercel → Cloudflare → LB → proxy local   |
+| Login              | 5/min por IP + **10/min por usuario** (`LoginRateLimitGuard`)                       | Llamando directo a Render se puede falsificar la IP; por usuario no       |
 
 ## Estructura
 
@@ -201,9 +202,17 @@ winget, abrir una terminal nueva.
   build de imágenes) y `keep-alive.yml` (variable `DEMO_API_URL`). README nuevo con badge, Mermaid y decisiones.
 - **Tests:** shared 29, api 102 + 28 e2e, web 7, agente 44 (pytest).
 
+### ✅ Deploy (hecho)
+
+- Web: <https://netstock-alpha.vercel.app> (Vercel, Root Directory `apps/web`). API:
+  <https://netstock-api-kdrk.onrender.com> (Render Blueprint, plan free). Base: Neon (conexión directa, Oregon).
+- Usuarios en producción: `admin` (contraseña de `SEED_ADMIN_PASSWORD`, solo al crearlo) y `demo` / `12345678`
+  (pública, solo lectura). Variable de repo `DEMO_API_URL` configurada para `keep-alive.yml`.
+- Lecciones: la cadena de Neon va en formato "Connection string" (el formato .env da P1013); en Render guardar con
+  "Save, rebuild, and deploy"; la cadena de proxies se midió con un endpoint temporal (ya quitado) → `TRUST_PROXY=4`.
+
 ### ⏳ Pendiente
 
-- Deploy real (el usuario crea las cuentas de Neon, Render y Vercel siguiendo `docs/DEPLOY.md`), llenar la tabla de
-  demo del README y tomar las capturas marcadas como "Captura pendiente".
+- Tomar las capturas marcadas como "Captura pendiente" en el README.
 - Opcional: recortar la imagen de la API (quitar Prisma Studio, PGlite y los runtimes de otras bases) o correr las
   migraciones en un paso aparte.
