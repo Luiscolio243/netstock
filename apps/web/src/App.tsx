@@ -19,7 +19,7 @@ const DashboardPage = lazy(() =>
 function RequireAuth({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
   const { user, loading, canSeeAdmin } = useAuth();
   const location = useLocation();
-  if (loading) return <Spinner label="Restaurando sesión…" />;
+  if (loading) return <Spinner label="Restaurando sesión…" hint />;
   if (!user) return <Navigate to="/login" replace state={{ from: location.pathname + location.search }} />;
   if (admin && !canSeeAdmin) return <Navigate to="/" replace />;
   return children;

@@ -7,7 +7,9 @@ name: Keep demo awake
 
 on:
   schedule:
-    - cron: '*/10 13-23,0-6 * * *' # 06:00–23:59 in Sinaloa (UTC-7)
+    # Off the top of the hour: GitHub drops scheduled runs at :00 when it is busy, and in the first days
+    # this schedule never fired. 06:00–23:59 in Sinaloa (UTC-7).
+    - cron: '7-59/10 13-23,0-6 * * *'
   workflow_dispatch:
 
 permissions: {}

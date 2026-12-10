@@ -3,7 +3,7 @@ import { loginSchema, type LoginInput } from '@netstock/shared';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useLocation, useNavigate } from 'react-router';
-import { Button, Field, Input } from '../../components/ui';
+import { Button, Field, Input, WakingHint } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 
@@ -74,6 +74,7 @@ export function LoginPage() {
           <Button type="submit" block loading={isSubmitting}>
             Entrar
           </Button>
+          {isSubmitting && <WakingHint />}
         </form>
       </div>
     </main>

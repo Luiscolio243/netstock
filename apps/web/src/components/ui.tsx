@@ -10,6 +10,8 @@ import {
 } from 'lucide-react';
 import {
   forwardRef,
+  useEffect,
+  useState,
   type ButtonHTMLAttributes,
   type InputHTMLAttributes,
   type ReactNode,
@@ -168,12 +170,35 @@ export function SourceBadge({ source }: { source: CaptureSource }) {
   );
 }
 
-export function Spinner({ label = 'Cargando…' }: { label?: string }) {
+export function Spinner({ label = 'Cargando…', hint }: { label?: string; hint?: boolean }) {
   return (
-    <div className="flex items-center justify-center gap-2 py-10 text-slate-400" role="status">
-      <Loader2 className="size-5 animate-spin" aria-hidden />
-      <span>{label}</span>
+    <div className="flex flex-col items-center gap-3 py-10 text-slate-400" role="status">
+      <div className="flex items-center gap-2">
+        <Loader2 className="size-5 animate-spin" aria-hidden />
+        <span>{label}</span>
+      </div>
+      {hint && <WakingHint />}
     </div>
+  );
+}
+
+/**
+ * The API runs on Render's free plan, which sleeps after 15 minutes without traffic and takes up to a
+ * minute to wake. A request still pending after a few seconds is almost always that, so say so
+ * instead of leaving a spinner that looks stuck.
+ */
+export function WakingHint({ afterMs = 4000 }: { afterMs?: number }) {
+  const [show, setShow] = useState(false);
+  useEffect(() => {
+    const timer = setTimeout(() => setShow(true), afterMs);
+    return () => clearTimeout(timer);
+  }, [afterMs]);
+  if (!show) return null;
+  return (
+    <p className="max-w-xs text-center text-sm text-slate-400" role="status">
+      El servidor se está despertando (no se usó en un rato). Puede tardar hasta un minuto; no cierres la
+      página.
+    </p>
   );
 }
 
