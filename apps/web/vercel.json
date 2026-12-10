@@ -5,7 +5,7 @@
   "buildCommand": "cd ../.. && npm run build -w @netstock/shared && npm run build -w @netstock/web",
   "outputDirectory": "dist",
   "rewrites": [
-    { "source": "/api/:path*", "destination": "https://netstock-api.onrender.com/api/:path*" },
+    { "source": "/api/:path*", "destination": "https://netstock-api-kdrk.onrender.com/api/:path*" },
     { "source": "/((?!api/).*)", "destination": "/index.html" }
   ],
   "headers": [
