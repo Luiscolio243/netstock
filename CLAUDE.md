@@ -213,6 +213,8 @@ winget, abrir una terminal nueva.
 - Usuarios en producción: `admin` (contraseña de `SEED_ADMIN_PASSWORD`, solo al crearlo). La cuenta `demo` y los
   datos de ejemplo se quitaron en la fase 6 (van a subirse equipos reales). Variable de repo `DEMO_API_URL`
   configurada para `keep-alive.yml`.
+- Inventario real importado el 10-dic-2026 desde Admin → Importar: 171 MikroTik (9 modelos creados al importar) y
+  57 ONUs Cdata/Tenda de la sucursal Yécora.
 - Lecciones: la cadena de Neon va en formato "Connection string" (el formato .env da P1013); en Render guardar con
   "Save, rebuild, and deploy"; la cadena de proxies se midió con un endpoint temporal (ya quitado) → `TRUST_PROXY=4`.
 
@@ -251,8 +253,5 @@ winget, abrir una terminal nueva.
 ### ⏳ Pendiente
 
 - Tomar las capturas marcadas como "Captura pendiente" en el README (en local, con datos demo).
-- Importar en producción los dos Excel reales (`C:\INDEX\Seriales LHG\Recuperación de equipos de red.xlsx`:
-  171 equipos y 9 modelos nuevos; `Downloads\Revision de ONU.xlsx`: 57 ONUs, requiere crear antes la sucursal
-  **Yécora**). La hoja "General" es un resumen y se ignora sola.
 - Opcional: recortar la imagen de la API (quitar Prisma Studio, PGlite y los runtimes de otras bases) o correr las
   migraciones en un paso aparte.
