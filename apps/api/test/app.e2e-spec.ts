@@ -197,7 +197,7 @@ describe('Excel import (Admin → Importar)', () => {
   beforeAll(async () => {
     // The workshop's layout: title lines, column titles in row 3, one sheet per model.
     const wb = new ExcelJS.Workbook();
-    const ws = wb.addWorksheet('LHG');
+    const ws = wb.addWorksheet('LHG 5');
     ws.getCell('B1').value = 'Recuperacion de equipos de red';
     ws.getRow(3).values = [
       null,
@@ -273,6 +273,34 @@ describe('Excel import (Admin → Importar)', () => {
     // Importing the same file again changes nothing.
     const again = await send('/api/import/devices', 'admin').expect(201);
     expect(again.body).toMatchObject({ created: 0, summary: { NEW: 0, EXISTS: 2, ERROR: 1 } });
+  });
+
+  it('creates the models missing from the catalog only when asked, in the chosen brand', async () => {
+    const wb = new ExcelJS.Workbook();
+    const ws = wb.addWorksheet('RB5009');
+    ws.getRow(1).values = ['Numero Serie', 'Estatus Final'];
+    ws.getRow(2).values = ['HG100TEST01', null];
+    const newModelFile = Buffer.from(await wb.xlsx.writeBuffer());
+    const mikrotik = await prisma.brand.findUniqueOrThrow({ where: { name: 'MikroTik' } });
+    const post = (path: string, brandId?: string) => {
+      const req = http().post(path).set(as('admin')).attach('file', newModelFile, 'rb.xlsx');
+      return brandId === undefined ? req : req.field('createModelsBrandId', brandId);
+    };
+
+    const strict = await post('/api/import/devices/preview').expect(200);
+    expect(strict.body).toMatchObject({ summary: { NEW: 0, ERROR: 1 }, newModels: [] });
+
+    const bad = await post('/api/import/devices/preview', 'no-such-brand').expect(400);
+    expect(bad.body.code).toBe('IMPORT_BAD_BRAND');
+
+    const res = await post('/api/import/devices', mikrotik.id).expect(201);
+    expect(res.body).toMatchObject({ created: 1, newModels: ['MikroTik RB5009'] });
+    const device = await prisma.device.findUniqueOrThrow({
+      where: { serial: 'HG100TEST01' },
+      include: { model: true },
+    });
+    // No status in the sheet: it waits for a technician.
+    expect(device).toMatchObject({ status: 'IN_REVIEW', model: { name: 'RB5009', brandId: mikrotik.id } });
   });
 
   it('is for admins only, and rejects files that are not .xlsx', async () => {

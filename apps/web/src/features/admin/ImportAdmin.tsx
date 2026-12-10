@@ -7,7 +7,7 @@ import { Button, Card, Field, Select, StatusBadge } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { cn, formatDate } from '../../lib/format';
-import { useBranches, useDeviceImport } from '../../lib/queries';
+import { useBranches, useBrands, useDeviceImport, type ImportOptions } from '../../lib/queries';
 
 /** Rows drawn at once; the summary still counts every row. */
 const SHOWN = 200;
@@ -23,19 +23,36 @@ const ORDER: ImportRowResult[] = ['NEW', 'ERROR', 'EXISTS', 'SKIPPED'];
 export function ImportAdmin() {
   const { user } = useAuth();
   const { data: branches } = useBranches();
+  const { data: brands } = useBrands();
   const { preview, run } = useDeviceImport();
   const inputRef = useRef<HTMLInputElement>(null);
   const [file, setFile] = useState<File | null>(null);
   const [branchId, setBranchId] = useState(user?.branchId ?? '');
+  const [createModels, setCreateModels] = useState(false);
+  const [pickedBrand, setPickedBrand] = useState('');
+  // MikroTik by default: it is the brand whose models come one per sheet.
+  const modelsBrandId =
+    pickedBrand || (brands?.find((b) => b.name.toLowerCase() === 'mikrotik') ?? brands?.[0])?.id || '';
+  const options = (next: Partial<ImportOptions> & { create?: boolean } = {}): ImportOptions | null => {
+    const f = next.file ?? file;
+    if (!f) return null;
+    const create = next.create ?? createModels;
+    return {
+      file: f,
+      branchId: next.branchId ?? branchId,
+      createModelsBrandId: create ? (next.createModelsBrandId ?? modelsBrandId) : '',
+    };
+  };
   const [result, setResult] = useState<ImportPreviewDto | null>(null);
   const [imported, setImported] = useState<number | null>(null);
   const [filter, setFilter] = useState<ImportRowResult | 'ALL'>('ALL');
 
-  const analyze = async (next: File, nextBranch: string) => {
+  const analyze = async (opts: ImportOptions | null) => {
+    if (!opts) return;
     setImported(null);
     setFilter('ALL');
     try {
-      const data = await preview.mutateAsync({ file: next, branchId: nextBranch });
+      const data = await preview.mutateAsync(opts);
       setResult(data);
       if (data.summary.ERROR) setFilter('ERROR');
     } catch (err) {
@@ -47,12 +64,22 @@ export function ImportAdmin() {
   const pick = (next: File | undefined) => {
     if (!next) return;
     setFile(next);
-    void analyze(next, branchId);
+    void analyze(options({ file: next }));
   };
 
   const changeBranch = (next: string) => {
     setBranchId(next);
-    if (file) void analyze(file, next);
+    void analyze(options({ branchId: next }));
+  };
+
+  const toggleCreate = (next: boolean) => {
+    setCreateModels(next);
+    void analyze(options({ create: next }));
+  };
+
+  const changeModelsBrand = (next: string) => {
+    setPickedBrand(next);
+    void analyze(options({ createModelsBrandId: next }));
   };
 
   const confirm = async () => {
@@ -61,11 +88,14 @@ export function ImportAdmin() {
     const skipped = result.rows.length - count;
     const question =
       `Se van a registrar ${count} equipo(s).` +
+      (result.newModels.length ? ` Se agregan ${result.newModels.length} modelo(s) al catálogo.` : '') +
       (skipped ? ` ${skipped} fila(s) ya registradas, sin serial o con error no se importan.` : '') +
       ' ¿Continuar?';
     if (!window.confirm(question)) return;
+    const opts = options();
+    if (!opts) return;
     try {
-      const data = await run.mutateAsync({ file, branchId });
+      const data = await run.mutateAsync(opts);
       setResult(data);
       setImported(data.created);
       setFilter('ALL');
@@ -84,11 +114,11 @@ export function ImportAdmin() {
           <FileSpreadsheet className="size-5 text-emerald-300" aria-hidden /> Importar equipos desde Excel
         </h2>
         <p className="text-sm text-slate-400">
-          Se reconocen las columnas <b>Fecha revisión</b>, <b>Sucursal Origen</b>, <b>Numero Serie</b>,{' '}
-          <b>Estatus Inicial</b>, <b>Estatus Final</b> y <b>Observaciones</b> (y las del Excel que exporta
-          NetStock). El modelo sale de la columna <b>Modelo</b> o del <b>nombre de la hoja</b>; si no está en
-          el catálogo, agrégalo (o como alias) en Catálogo. Primero ves una vista previa: nada se guarda hasta
-          que confirmas.
+          Se reconocen las columnas <b>Fecha revisión</b>, <b>Sucursal</b>, <b>Numero Serie</b>, <b>MAC</b>,{' '}
+          <b>PON S/N</b>, <b>Marca</b>, <b>Modelo</b>, <b>Estatus</b>, <b>Observaciones</b> y <b>Potencia</b>{' '}
+          (y las del Excel que exporta NetStock). El modelo sale de la columna <b>Modelo</b> o del{' '}
+          <b>nombre de la hoja</b>; una hoja llamada como fecha (2026-12-01) fecha sus filas. Las filas sin
+          estatus quedan <b>En revisión</b>. Primero ves una vista previa: nada se guarda hasta que confirmas.
         </p>
         <Field label="Sucursal para las filas que no indican una" htmlFor="import-branch">
           <Select id="import-branch" value={branchId} onChange={(e) => changeBranch(e.target.value)}>
@@ -101,6 +131,30 @@ export function ImportAdmin() {
               ))}
           </Select>
         </Field>
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-slate-300">
+          <input
+            type="checkbox"
+            className="size-5 accent-brand-500"
+            checked={createModels}
+            onChange={(e) => toggleCreate(e.target.checked)}
+          />
+          Crear en el catálogo los modelos que falten
+        </label>
+        {createModels && (
+          <Field label="Marca de los modelos nuevos" htmlFor="import-brand">
+            <Select
+              id="import-brand"
+              value={modelsBrandId}
+              onChange={(e) => changeModelsBrand(e.target.value)}
+            >
+              {brands?.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </Select>
+          </Field>
+        )}
         <input
           ref={inputRef}
           type="file"
@@ -143,6 +197,13 @@ export function ImportAdmin() {
               </li>
             ))}
           </ul>
+
+          {result.newModels.length > 0 && (
+            <p className="rounded-xl bg-brand-500/10 p-3 text-sm text-slate-200">
+              {imported === null ? 'Se agregan' : 'Se agregaron'} {result.newModels.length} modelo(s) al
+              catálogo: {result.newModels.join(', ')}
+            </p>
+          )}
 
           <div className="flex flex-wrap gap-1.5" role="group" aria-label="Filtrar filas">
             <FilterChip active={filter === 'ALL'} onClick={() => setFilter('ALL')}>

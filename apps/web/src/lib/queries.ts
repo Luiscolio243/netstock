@@ -251,10 +251,18 @@ export function useDeviceMutations() {
 
 // ---------- Excel import (Admin → Importar) ----------
 
-const importForm = (file: File, branchId: string) => {
+export interface ImportOptions {
+  file: File;
+  branchId: string;
+  /** Brand where missing models are created; '' = do not create them. */
+  createModelsBrandId: string;
+}
+
+const importForm = ({ file, branchId, createModelsBrandId }: ImportOptions) => {
   const form = new FormData();
   form.append('file', file, file.name);
   if (branchId) form.append('branchId', branchId);
+  if (createModelsBrandId) form.append('createModelsBrandId', createModelsBrandId);
   return form;
 };
 
@@ -262,17 +270,15 @@ export function useDeviceImport() {
   const qc = useQueryClient();
   return {
     preview: useMutation({
-      mutationFn: ({ file, branchId }: { file: File; branchId: string }) =>
-        api<ImportPreviewDto>('/import/devices/preview', {
-          method: 'POST',
-          body: importForm(file, branchId),
-        }),
+      mutationFn: (options: ImportOptions) =>
+        api<ImportPreviewDto>('/import/devices/preview', { method: 'POST', body: importForm(options) }),
     }),
     run: useMutation({
-      mutationFn: ({ file, branchId }: { file: File; branchId: string }) =>
-        api<ImportResultDto>('/import/devices', { method: 'POST', body: importForm(file, branchId) }),
+      mutationFn: (options: ImportOptions) =>
+        api<ImportResultDto>('/import/devices', { method: 'POST', body: importForm(options) }),
       onSuccess: () => {
         void qc.invalidateQueries({ queryKey: ['stats'] });
+        void qc.invalidateQueries({ queryKey: ['catalog'] });
         return qc.invalidateQueries({ queryKey: ['devices'] });
       },
     }),

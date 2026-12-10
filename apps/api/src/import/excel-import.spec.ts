@@ -3,9 +3,11 @@ import { describe, expect, it } from 'vitest';
 import {
   extractRows,
   findHeader,
+  findModel,
   looksLikeXlsx,
   parseDate,
   parseStatus,
+  modelsToCreate,
   readWorkbook,
   resolveRows,
   summarize,
@@ -65,6 +67,11 @@ describe('parseStatus', () => {
     ['No enciende', 'NO_POWER'],
     ['Dañado', 'DAMAGED'],
     ['No funciona', 'DAMAGED'],
+    ['Reciclaje', 'E_WASTE'],
+    ['Para piezas', 'E_WASTE'],
+    ['En Evaluacion', 'IN_REVIEW'],
+    ['A reparacion', 'IN_REVIEW'],
+    ['Reparado', 'RECOVERED'],
     ['Trabajando', null],
     ['RECOVERED', 'RECOVERED'],
     ['ok', 'RECOVERED'],
@@ -105,7 +112,7 @@ describe('findHeader', () => {
 describe('Excel import', () => {
   it('reads the workshop file: model from the sheet name, statuses, notes and dates', async () => {
     const file = await workshopFile({
-      LHG: [
+      'LHG 5': [
         [
           new Date(Date.UTC(2026, 9, 27)),
           'Los Mochis',
@@ -133,7 +140,7 @@ describe('Excel import', () => {
 
     const { sheets, rows } = extractRows(await readWorkbook(file), { timeZone: TZ, now: NOW });
     expect(sheets.map((s) => [s.name, s.headerRow, s.rows])).toEqual([
-      ['LHG', 3, 5],
+      ['LHG 5', 3, 5],
       ['ManBox', 3, 1],
       ['Vacía', 3, 0],
     ]);
@@ -159,7 +166,7 @@ describe('Excel import', () => {
       notes: 'Estatus inicial: Reciclaje electronico. Cambio de eliminador',
     });
     expect(resolved[3]!.message).toMatch(/Estado desconocido: "Tirado".*Sucursal "Mazatlán" no existe/);
-    expect(resolved[4]!.message).toMatch(/repetido en el archivo \(hoja LHG, fila 4\)/);
+    expect(resolved[4]!.message).toMatch(/repetido en el archivo \(hoja LHG 5, fila 4\)/);
     expect(resolved[5]!.message).toMatch(/Modelo "ManBox" no está en el catálogo/);
     expect(summarize(resolved)).toEqual({ NEW: 1, EXISTS: 1, ERROR: 3, SKIPPED: 1 });
   });
@@ -220,6 +227,165 @@ describe('Excel import', () => {
       { timeZone: TZ, now: NOW },
     );
     expect(resolveRows(rows, ctx)[0]!.message).toMatch(/futuro/);
+  });
+
+  it('reads the workshop MikroTik layout: MAC from the notes, no status = En revisión, exact models', () => {
+    const head = [
+      'Fecha revisión',
+      'Sucursal Origen',
+      'Numero Serie',
+      'Estatus Inicial',
+      'Estatus Final',
+      'Observaciones',
+    ];
+    const sheet = (name: string, ...rows: Array<Array<string | Date | null>>) => ({
+      name,
+      rows: [head, ...rows],
+    });
+    const day = new Date(Date.UTC(2026, 10, 12));
+    const { rows } = extractRows(
+      [
+        sheet(
+          'LHG 5',
+          [
+            day,
+            null,
+            'AB12CD34EF56',
+            'Reciclaje electronico',
+            'No funciona',
+            'E01 48:8F:5A:00:AB:CD · REVISAR',
+          ],
+          [null, null, '1A2B3C4D5E6F', null, null, null],
+        ),
+        sheet('LHG 5 ac', [day, null, 'E00000000A01', 'Reciclaje electronico', 'Recuperado', null]),
+        sheet('Disc-5nD', [day, null, 'E00000000A02', 'Reciclaje electronico', 'Recuperado', null]),
+        sheet('Disc5nD', [day, null, 'E00000000A03', 'Reciclaje electronico', 'Recuperado', null]),
+      ],
+      { timeZone: TZ, now: NOW },
+    );
+
+    const strict = resolveRows(rows, ctx);
+    expect(strict[0]).toMatchObject({
+      result: 'NEW',
+      modelId: 'lhg',
+      mac: '48:8F:5A:00:AB:CD',
+      status: 'DAMAGED',
+      message: 'MAC tomada de Observaciones',
+    });
+    expect(strict[0]!.notes).toBe(
+      'Estatus inicial: Reciclaje electronico. Estatus en el Excel: No funciona. E01 48:8F:5A:00:AB:CD · REVISAR',
+    );
+    expect(strict[1]).toMatchObject({ result: 'NEW', status: 'IN_REVIEW', date: null });
+    expect(strict[1]!.message).toMatch(/Sin estatus: se registra En revisión/);
+    // "LHG 5 ac" is not "LHG 5": without the option it is an error, not a silent match.
+    expect(strict[2]).toMatchObject({ result: 'ERROR', modelId: null });
+    expect(strict[2]!.message).toMatch(/Modelo "LHG 5 ac" no está en el catálogo/);
+
+    const created = resolveRows(rows, { ...ctx, createModelsIn: { id: 'mk', name: 'MikroTik' } });
+    expect(created.map((r) => [r.result, r.model, r.newModel])).toEqual([
+      ['NEW', 'MikroTik LHG 5', null],
+      ['NEW', 'MikroTik LHG 5', null],
+      ['NEW', 'MikroTik LHG 5 ac', 'LHG 5 ac'],
+      ['NEW', 'MikroTik Disc-5nD', 'Disc-5nD'],
+      // Same model spelled without the dash: one catalog entry.
+      ['NEW', 'MikroTik Disc-5nD', 'Disc-5nD'],
+    ]);
+    expect(created[2]!.message).toMatch(/Modelo nuevo: se agrega "LHG 5 ac" a MikroTik/);
+    expect(modelsToCreate(created)).toEqual(['LHG 5 ac', 'Disc-5nD']);
+  });
+
+  it('reads the ONU review layout: sheet named as the day, brand column, PON S/N and power', () => {
+    const { sheets, rows } = extractRows(
+      [
+        {
+          name: '2026-12-01',
+          rows: [
+            [
+              '# de revision',
+              'Sucursal',
+              'Marca ONU',
+              'MAC Addres',
+              '# Serie',
+              'PON S/N',
+              'Potencia recibida (-dBm)',
+              'Observaciones',
+              'Estatus',
+            ],
+            [
+              1,
+              'Los Mochis',
+              'Cdata',
+              'DA:5F:AF:00:00:01',
+              'DF18-0000000001',
+              'CDTCAF000001',
+              '-16.40 dBm',
+              'Sin Configuracion WAN',
+              'Recuperado',
+            ],
+            [
+              2,
+              'Los Mochis',
+              'Cdata',
+              'D0:5F:AF:00:00:02',
+              'DF18-0000000002',
+              'CDTCAF000002',
+              'Sin informacion',
+              'No enciende',
+              'Para piezas',
+            ],
+            [
+              3,
+              'Los Mochis',
+              'Cdata',
+              'D0:5F:AF:00:00:03',
+              'DF18-0000000003',
+              null,
+              null,
+              null,
+              'En Evaluacion',
+            ],
+            [4, 'Los Mochis', 'ZTE', 'D0:5F:AF:7C:ED:80', 'ZTE000001', null, null, null, 'Recuperado'],
+          ],
+        },
+        { name: 'Hoja1', rows: [] },
+      ],
+      { timeZone: TZ, now: NOW },
+    );
+    expect(sheets[0]!.columns).toMatchObject({
+      brand: 'Marca ONU',
+      mac: 'MAC Addres',
+      gponSn: 'PON S/N',
+      power: 'Potencia recibida (-dBm)',
+    });
+
+    const [ok, parts, review, unknown] = resolveRows(rows, {
+      ...ctx,
+      createModelsIn: { id: 'mk', name: 'MikroTik' },
+    });
+    expect(ok).toMatchObject({
+      result: 'NEW',
+      modelId: 'onu',
+      model: 'Cdata ONU genérica',
+      serial: 'DF18-0000000001',
+      gponSn: 'CDTCAF000001',
+      date: '2026-12-01T19:00:00.000Z',
+      notes: 'Sin Configuracion WAN. Potencia recibida: -16.40 dBm',
+    });
+    expect(parts).toMatchObject({
+      status: 'E_WASTE',
+      notes: 'Estatus en el Excel: Para piezas. No enciende',
+    });
+    expect(review).toMatchObject({ status: 'IN_REVIEW', newModel: null });
+    // A brand that is not in the catalog is never created as a MikroTik model.
+    expect(unknown!.result).toBe('ERROR');
+    expect(unknown!.message).toMatch(/Marca "ZTE" no está en el catálogo/);
+  });
+
+  it('only accepts exact model names or aliases, and a single-model brand without model text', () => {
+    expect(findModel(ctx.brands, null, 'rblhg 5nd').modelId).toBe('lhg');
+    expect(findModel(ctx.brands, null, 'LHG').modelId).toBeNull();
+    expect(findModel(ctx.brands, 'cdata', null).modelId).toBe('onu');
+    expect(findModel(ctx.brands, 'MikroTik', null).modelId).toBeNull();
   });
 
   it('refuses files that are not .xlsx', () => {

@@ -195,6 +195,11 @@ export const importDevicesSchema = z.object({
     .string()
     .transform((v) => (v === '' ? null : v))
     .nullish(),
+  /** Brand where models missing from the catalog are created; empty = do not create (those rows fail). */
+  createModelsBrandId: z
+    .string()
+    .transform((v) => (v === '' ? null : v))
+    .nullish(),
 });
 export type ImportDevicesInput = z.output<typeof importDevicesSchema>;
 

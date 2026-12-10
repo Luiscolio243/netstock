@@ -220,28 +220,39 @@ winget, abrir una terminal nueva.
 
 - **Producción sin demo:** `DEMO_CLEANUP=true` hace que el seed borre los equipos de los técnicos demo y del agente
   demo, los técnicos, el usuario de solo lectura y la sucursal Culiacán si queda vacía (`removeDemo` en
-  `prisma/demo.ts`). `render.yaml`: `DEMO_SEED=false`, `SWAGGER_ENABLED=false`, sin variables `SEED_DEMO_*`.
+  `prisma/demo.ts`). Ya corrió en producción el 10-dic-2026; `render.yaml` quedó con `DEMO_SEED=false`,
+  `DEMO_CLEANUP=false`, `SWAGGER_ENABLED=false` y sin variables `SEED_DEMO_*`.
+- **Estado nuevo `IN_REVIEW`** ("En revisión", violeta; migración `in_review_status`): "En evaluación",
+  "A reparación" y las filas importadas sin estatus. "Para piezas" se importa como Reciclaje electrónico.
 - **Origen `IMPORT`** ("Excel") en `CaptureSource` (migración `import_source`), insignia en la web.
 - **API (solo ADMIN):** `POST /api/import/devices/preview` (no escribe) y `POST /api/import/devices` (multipart
-  `file` + `branchId` opcional para filas sin sucursal).
+  `file` + `branchId` opcional para filas sin sucursal + `createModelsBrandId` opcional).
   - Busca la fila de encabezados en las primeras 15 filas de cada hoja y reconoce sinónimos (Fecha revisión,
-    Sucursal Origen, Numero Serie, MAC, GPON SN, Marca, Modelo, Estatus Inicial/Final, Observaciones…); también lee
-    el Excel que exporta NetStock.
-  - Modelo: columna Modelo o, si no hay, el **nombre de la hoja** (`matchCatalog`, también por alias). Estado por
-    palabras ("recuperado", "no funciona" → Dañado, "netinstall", "reciclaje"…). Fecha en `APP_TIME_ZONE`; solo
-    fecha → mediodía local; fechas futuras son error.
+    Sucursal Origen, Numero Serie, MAC Addres, PON S/N, Marca ONU, Modelo, Estatus Inicial/Final, Observaciones,
+    Potencia recibida…). Probado con los dos Excel reales: MikroTik (una hoja por modelo) y ONUs (una hoja por día
+    llamada `2026-12-01`, sin columna de fecha). También lee el Excel que exporta NetStock.
+  - Modelo: columna Modelo o el **nombre de la hoja** (no si es fecha u "Hoja1"). Coincidencia **exacta** con el
+    nombre o un alias (`findModel`, sin espacios/guiones: "Disc5nD" = "Disc-5nD"); "LHG 5 ac" no es "LHG 5". Una
+    marca con un solo modelo (ONU genérica) no necesita modelo. Con "Crear los modelos que falten" (marca elegida,
+    MikroTik por defecto) los que no existen se crean en la misma transacción con el tipo habitual de la marca.
+  - Estado por palabras ("recuperado", "no funciona" → Dañado, "reciclaje"/"para piezas" → Reciclaje, "en
+    evaluación"/"a reparación" → En revisión); el texto original queda en la nota si no coincide con la etiqueta.
+    MAC tomada de Observaciones ("E01 AA:BB:…") si no hay columna MAC; la potencia va a la nota. Fecha en
+    `APP_TIME_ZONE`; solo fecha → mediodía local; fechas futuras son error.
   - Resultado por fila: NEW, EXISTS (serial ya en la base), ERROR (modelo/sucursal/estado desconocido, serial
     repetido en el archivo) o SKIPPED (sin serial ni MAC). Solo MAC → serial provisional `SIN-SN-<MAC>`.
   - Máx. 5000 filas (413 `IMPORT_TOO_LARGE`), archivo no xlsx → 400 `IMPORT_BAD_FILE`. Se escribe en una transacción
     (`createManyAndReturn` + `skipDuplicates` en bloques de 500) con evento CREATED fechado con la fecha del Excel.
-- **Web:** Admin → Importar (oculto para solo lectura): sucursal por defecto, vista previa automática, filtros por
-  resultado con conteo, confirmación y enlace a `/devices?source=IMPORT`.
-- **Tests:** shared 29, api 123 + 31 e2e, web 7, agente 44 (pytest).
+- **Web:** Admin → Importar (oculto para solo lectura): sucursal por defecto, casilla "Crear en el catálogo los
+  modelos que falten" + marca, vista previa automática, filtros por resultado con conteo, confirmación y enlace a
+  `/devices?source=IMPORT`.
+- **Tests:** shared 29, api 131 + 32 e2e, web 7, agente 44 (pytest).
 
 ### ⏳ Pendiente
 
 - Tomar las capturas marcadas como "Captura pendiente" en el README (en local, con datos demo).
-- Importar el Excel real del taller: ajustar sinónimos si sus columnas difieren; agregar al catálogo los modelos de
-  cada hoja (p. ej. RB4011, mANTBox como alias "ManBox").
+- Importar en producción los dos Excel reales (`C:\INDEX\Seriales LHG\Recuperación de equipos de red.xlsx`:
+  171 equipos y 9 modelos nuevos; `Downloads\Revision de ONU.xlsx`: 57 ONUs, requiere crear antes la sucursal
+  **Yécora**). La hoja "General" es un resumen y se ignora sola.
 - Opcional: recortar la imagen de la API (quitar Prisma Studio, PGlite y los runtimes de otras bases) o correr las
   migraciones en un paso aparte.

@@ -16,6 +16,7 @@ const STATUS_COLORS: Record<DeviceStatus, string> = {
   NO_POWER: '#fb923c',
   NEEDS_NETINSTALL: '#fbbf24',
   E_WASTE: '#94a3b8',
+  IN_REVIEW: '#a78bfa',
 };
 
 const TIME_ZONE = 'America/Mazatlan';

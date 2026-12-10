@@ -43,12 +43,12 @@ services:
         value: admin
       - key: SEED_ADMIN_PASSWORD
         sync: false
-      # Private deployment: no demo data. DEMO_CLEANUP removes the sample data the public demo left
-      # behind (idempotent); set it back to 'false' once the cleanup has run.
+      # Private deployment: no demo data. DEMO_CLEANUP=true removes the sample data of a former
+      # demo (idempotent); it already ran in production on 2026-12-10.
       - key: DEMO_SEED
         value: 'false'
       - key: DEMO_CLEANUP
-        value: 'true'
+        value: 'false'
       - key: VISION_PROVIDER
         value: gemini
       - key: VISION_FALLBACK_PROVIDER

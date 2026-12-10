@@ -59,7 +59,7 @@ const NOTES: Partial<Record<DeviceStatus, string[]>> = {
 };
 
 /** How a device usually moves through the bench before reaching its final status. */
-const PATHS: Record<DeviceStatus, DeviceStatus[][]> = {
+const PATHS: Partial<Record<DeviceStatus, DeviceStatus[][]>> = {
   RECOVERED: [['RECOVERED'], ['DAMAGED', 'RECOVERED'], ['NEEDS_NETINSTALL', 'RECOVERED']],
   DAMAGED: [['DAMAGED']],
   NO_POWER: [['NO_POWER']],
@@ -147,7 +147,7 @@ export async function seedDemo(prisma: PrismaClient): Promise<void> {
       ['NEEDS_NETINSTALL', isRouter ? 14 : 4],
       ['E_WASTE', 6],
     ]);
-    const path = rnd.pick(PATHS[finalStatus]);
+    const path = rnd.pick(PATHS[finalStatus] ?? [[finalStatus]]);
     const source = rnd.weighted<CaptureSource>(
       isRouter
         ? [

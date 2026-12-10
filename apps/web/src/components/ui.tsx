@@ -127,6 +127,7 @@ const statusStyles: Record<DeviceStatus, string> = {
   NO_POWER: 'bg-orange-500/15 text-orange-300 ring-orange-500/30',
   NEEDS_NETINSTALL: 'bg-amber-500/15 text-amber-300 ring-amber-500/30',
   E_WASTE: 'bg-slate-500/20 text-slate-300 ring-slate-500/30',
+  IN_REVIEW: 'bg-violet-500/15 text-violet-300 ring-violet-500/30',
 };
 
 export function StatusBadge({ status }: { status: DeviceStatus }) {

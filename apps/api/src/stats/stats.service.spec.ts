@@ -88,6 +88,7 @@ describe('StatsService.get', () => {
       ['NO_POWER', 0],
       ['NEEDS_NETINSTALL', 2],
       ['E_WASTE', 0],
+      ['IN_REVIEW', 0],
     ]);
     expect(stats.byBrand).toEqual([
       { key: 'b-mk', label: 'MikroTik', count: 8 },

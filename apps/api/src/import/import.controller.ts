@@ -26,6 +26,10 @@ const fileBody = {
     properties: {
       file: { type: 'string', format: 'binary' },
       branchId: { type: 'string', description: 'Sucursal para las filas que no indican una' },
+      createModelsBrandId: {
+        type: 'string',
+        description: 'Marca donde se crean los modelos que no estén en el catálogo (vacío = no crear)',
+      },
     },
     required: ['file'],
   },
@@ -55,7 +59,7 @@ export class ImportController {
     @Body(zod(importDevicesSchema)) body: ImportDevicesInput,
     @CurrentUser() user: AuthUser,
   ): Promise<ImportPreviewDto> {
-    return this.importer.preview(bufferOf(file), user, body.branchId);
+    return this.importer.preview(bufferOf(file), user, body);
   }
 
   /** Creates the rows that are new; rows already registered, skipped or with errors are left out. */
@@ -68,6 +72,6 @@ export class ImportController {
     @Body(zod(importDevicesSchema)) body: ImportDevicesInput,
     @CurrentUser() user: AuthUser,
   ): Promise<ImportResultDto> {
-    return this.importer.import(bufferOf(file), user, body.branchId);
+    return this.importer.import(bufferOf(file), user, body);
   }
 }

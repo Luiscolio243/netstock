@@ -3,15 +3,19 @@
  * turns each row into a device candidate. Nothing here touches the database, so every rule is unit
  * tested; ImportService adds the catalog, branches and existing serials and saves the result.
  *
- * The workshop's sheet ("Recuperación de equipos de red.xlsx") has one sheet per model (LHG, RB4011,
- * ManBox…) with the columns Fecha revisión, Sucursal Origen, Numero Serie, Estatus Inicial,
- * Estatus Final and Observaciones. NetStock's own export (Fecha, Sucursal, Marca, Modelo, Serial,
- * MAC, Estado, Notas) is recognized too, so an exported file can be loaded back.
+ * Formats seen in the workshop:
+ * - "Recuperación de equipos de red.xlsx": one sheet per MikroTik model (LHG 5, RB941-2nD…) with Fecha
+ *   revisión, Sucursal Origen, Numero Serie, Estatus Inicial, Estatus Final and Observaciones (which
+ *   sometimes carries the ether1 MAC as "E01 AA:BB:…").
+ * - "Revision de ONU.xlsx": one sheet per day named "2026-12-01" with Sucursal, Marca ONU, MAC Addres,
+ *   # Serie, PON S/N, Potencia recibida, Observaciones and Estatus.
+ * NetStock's own export (Fecha, Sucursal, Marca, Modelo, Serial, MAC, Estado, Notas) is recognized
+ * too, so an exported file can be loaded back.
  */
 import ExcelJS from 'exceljs';
 import {
   DeviceStatus,
-  matchCatalog,
+  STATUS_LABELS,
   normalizeMac,
   normalizeSerial,
   placeholderSerial,
@@ -30,7 +34,17 @@ const NOTES_MAX = 1000;
 const DAY_MS = 86_400_000;
 
 export type ImportField =
-  'date' | 'branch' | 'serial' | 'mac' | 'gponSn' | 'brand' | 'model' | 'statusInitial' | 'status' | 'notes';
+  | 'date'
+  | 'branch'
+  | 'serial'
+  | 'mac'
+  | 'gponSn'
+  | 'brand'
+  | 'model'
+  | 'statusInitial'
+  | 'status'
+  | 'notes'
+  | 'power';
 
 /** Lowercase, no accents, letters and digits only: "Fecha revisión" → "fecharevision". */
 export const comparable = (text: string) =>
@@ -45,13 +59,15 @@ const HEADERS: Record<ImportField, string[]> = {
   date: ['fecha', 'fecharevision', 'fechaderevision', 'fecharegistro', 'fechaderegistro'],
   branch: ['sucursal', 'sucursalorigen', 'sucursaldeorigen', 'origen'],
   serial: ['serial', 'numeroserie', 'numerodeserie', 'noserie', 'nodeserie', 'numserie', 'sn', 'ns', 'serie'],
-  mac: ['mac', 'direccionmac', 'macaddress'],
-  gponSn: ['gponsn', 'gpon', 'snpon', 'gponserial'],
-  brand: ['marca'],
+  mac: ['mac', 'direccionmac', 'macaddress', 'macaddres', 'macadress', 'macaddr'],
+  gponSn: ['gponsn', 'gpon', 'snpon', 'gponserial', 'ponsn', 'ponserial'],
+  brand: ['marca', 'marcaonu', 'marcadelequipo', 'fabricante'],
   model: ['modelo'],
   statusInitial: ['estatusinicial', 'estadoinicial'],
   status: ['estatusfinal', 'estadofinal', 'estatus', 'estado'],
   notes: ['observaciones', 'observacion', 'notas', 'nota', 'comentarios'],
+  /** ONU received optical power, kept in the notes. */
+  power: ['potencia', 'potenciarecibida', 'potenciarecibidadbm', 'potenciadbm', 'potenciarx', 'rx'],
 };
 
 /** Status text as written in the sheet (or as NetStock exports it) → status. Order matters. */
@@ -61,6 +77,13 @@ const STATUS_WORDS: Array<[DeviceStatus, string[]]> = [
   [DeviceStatus.NO_POWER, ['noenciende', 'noprende', 'sinenergia', 'nopower', 'muerto']],
   // Negations first: "No funciona" must not read as "funciona".
   [DeviceStatus.DAMAGED, ['nofunciona', 'norecuper', 'noreparad', 'sinreparar']],
+  // Parts donors never go back to a customer.
+  [DeviceStatus.E_WASTE, ['piezas', 'refaccion']],
+  // Not decided yet: "En evaluación", "A reparación", "Pendiente".
+  [
+    DeviceStatus.IN_REVIEW,
+    ['evaluacion', 'evaluar', 'revision', 'revisar', 'pendiente', 'reparacion', 'porreparar', 'areparar'],
+  ],
   [DeviceStatus.RECOVERED, ['recuperad', 'recovered', 'funcional', 'funciona', 'reparad']],
   [DeviceStatus.DAMAGED, ['danad', 'damaged', 'falla', 'malo', 'mala', 'descompuest']],
 ];
@@ -141,7 +164,19 @@ export interface ParsedRow {
   notes: string | null;
   /** Problems found while reading the row (bad MAC, unknown status…). */
   errors: string[];
+  /** Things the importer assumed, shown next to a NEW row ("Sin estatus: En revisión"). */
+  warnings: string[];
 }
+
+const MAC_IN_TEXT = /\b[0-9a-f]{2}(?:[:-][0-9a-f]{2}){5}\b/i;
+/** Sheet names that say nothing about the model ("Hoja1", "Sheet2"). */
+const GENERIC_SHEET = /^(hoja|sheet|libro|tabla)\s*\d*$/i;
+
+/** "Reciclaje" and "Reciclaje electrónico" say the same; "Para piezas" and "Reciclaje electrónico" do not. */
+const sameWords = (a: string, b: string) => {
+  const [x, y] = [comparable(a), comparable(b)];
+  return x.includes(y) || y.includes(x);
+};
 
 const text = (cell: Cell | undefined): string | null => {
   if (cell === null || cell === undefined) return null;
@@ -239,6 +274,12 @@ export function extractRows(
 
     const col = (cells: Cell[], field: ImportField) =>
       header.columns[field] === undefined ? undefined : cells[header.columns[field]];
+    // Without a date column, a sheet named like a day ("2026-12-01") dates its rows; otherwise the
+    // sheet name is the model ("LHG 5"), unless it is a generic "Hoja1".
+    const sheetName = sheet.name.trim();
+    const sheetDate = header.columns.date === undefined ? parseDate(sheetName, opts.timeZone) : null;
+    const sheetIsDate = sheetDate instanceof Date;
+    const sheetModel = sheetIsDate || GENERIC_SHEET.test(sheetName) ? null : sheetName;
     let count = 0;
 
     for (let i = header.row + 1; i < sheet.rows.length; i++) {
@@ -246,11 +287,19 @@ export function extractRows(
       if (!cells || !cells.some((c) => text(c))) continue;
       count++;
       const errors: string[] = [];
+      const warnings: string[] = [];
+      const noteText = text(col(cells, 'notes'));
 
       const rawSerial = text(col(cells, 'serial'));
       const rawMac = text(col(cells, 'mac'));
-      const mac = rawMac ? normalizeMac(rawMac) : null;
+      let mac = rawMac ? normalizeMac(rawMac) : null;
       if (rawMac && !mac) errors.push(`MAC inválida: "${rawMac}"`);
+      if (!rawMac && noteText) {
+        // "E01 74:4D:28:00:12:34 · REVISAR…": the ether1 MAC written in the notes.
+        const found = MAC_IN_TEXT.exec(noteText);
+        mac = found ? normalizeMac(found[0]) : null;
+        if (mac) warnings.push('MAC tomada de Observaciones');
+      }
 
       let serial: string | null = rawSerial ? normalizeSerial(rawSerial) : null;
       let placeholder = false;
@@ -266,17 +315,27 @@ export function extractRows(
       const initialText = text(col(cells, 'statusInitial'));
       const finalText = text(col(cells, 'status'));
       const statusText = finalText ?? initialText;
-      const status = parseStatus(statusText);
+      let status = parseStatus(statusText);
       if (statusText && !status) errors.push(`Estado desconocido: "${statusText}"`);
+      if (!statusText) {
+        status = DeviceStatus.IN_REVIEW;
+        warnings.push('Sin estatus: se registra En revisión');
+      }
       const initial = parseStatus(initialText);
 
-      const date = parseDate(col(cells, 'date'), opts.timeZone);
+      const date = sheetIsDate ? sheetDate : parseDate(col(cells, 'date'), opts.timeZone);
       if (date === 'invalid') errors.push(`Fecha inválida: "${text(col(cells, 'date'))}"`);
       else if (date && date.getTime() > now.getTime() + DAY_MS) errors.push('La fecha está en el futuro');
 
+      const power = text(col(cells, 'power'));
       const notes = [
         finalText && initialText && initial !== status ? `Estatus inicial: ${initialText}` : null,
-        text(col(cells, 'notes')),
+        // Keep the original word when it was mapped to a broader status ("Para piezas" → Reciclaje).
+        statusText && status && !sameWords(statusText, STATUS_LABELS[status])
+          ? `Estatus en el Excel: ${statusText}`
+          : null,
+        noteText,
+        power && /\d/.test(power) ? `Potencia recibida: ${power}` : null,
       ]
         .filter(Boolean)
         .join('. ');
@@ -289,12 +348,13 @@ export function extractRows(
         mac,
         gponSn: rawGpon ? normalizeSerial(rawGpon).slice(0, 64) : null,
         brandText: text(col(cells, 'brand')),
-        modelText: text(col(cells, 'model')) ?? sheet.name.trim(),
+        modelText: text(col(cells, 'model')) ?? sheetModel,
         branchText: text(col(cells, 'branch')),
         status,
         date: date === 'invalid' ? null : date,
         notes: notes ? notes.slice(0, NOTES_MAX) : null,
         errors,
+        warnings,
       });
     }
 
@@ -318,10 +378,14 @@ export interface ImportContext {
   defaultBranchId: string;
   /** Serials already registered (normalized). */
   existingSerials: Set<string>;
+  /** Brand where models missing from the catalog are created; null = such rows are errors. */
+  createModelsIn?: { id: string; name: string } | null;
 }
 
 export interface ResolvedRow extends ImportRowDto {
   modelId: string | null;
+  /** Model to create in createModelsIn before saving the row (name as first written in the file). */
+  newModel: string | null;
   branchId: string | null;
   gponSn: string | null;
   dateValue: Date | null;
@@ -335,6 +399,41 @@ function findBranch(branches: ImportContext['branches'], value: string) {
   );
 }
 
+/**
+ * Catalog lookup for imports. Unlike the AI label reader it does not accept partial names: a sheet
+ * called "LHG 5 ac" or "RB941-2nD-TC" is a different model from "LHG 5" or "RB941-2nD", so only the
+ * exact name or an alias counts (ignoring case, spaces, dashes and accents: "Disc5nD" = "Disc-5nD").
+ * A brand with a single model (the generic ONUs) needs no model text.
+ */
+export function findModel(
+  brands: CatalogBrand[],
+  brandText: string | null,
+  modelText: string | null,
+): { brand: CatalogBrand | null; modelId: string | null } {
+  const b = brandText ? comparable(brandText) : '';
+  const brand = b
+    ? (brands.find((x) => comparable(x.name) === b) ??
+      brands.find(
+        (x) => b.length >= 3 && (b.includes(comparable(x.name)) || comparable(x.name).includes(b)),
+      ) ??
+      null)
+    : null;
+  if (brandText && !brand) return { brand: null, modelId: null };
+
+  const m = modelText ? comparable(modelText) : '';
+  if (m) {
+    const hits = (brand ? [brand] : brands).flatMap((x) =>
+      x.models
+        .filter((model) => [model.name, ...model.aliases].some((n) => comparable(n) === m))
+        .map((model) => ({ brand: x, model })),
+    );
+    // The same name under two brands is ambiguous without a Marca column.
+    if (hits.length === 1) return { brand: hits[0].brand, modelId: hits[0].model.id };
+    return { brand, modelId: null };
+  }
+  return { brand, modelId: brand?.models.length === 1 ? brand.models[0].id : null };
+}
+
 /** Decides what happens to each row: create it, leave it (already registered), skip it or reject it. */
 export function resolveRows(rows: ParsedRow[], ctx: ImportContext): ResolvedRow[] {
   const modelNames = new Map(
@@ -342,15 +441,35 @@ export function resolveRows(rows: ParsedRow[], ctx: ImportContext): ResolvedRow[
   );
   const branchNames = new Map(ctx.branches.map((b) => [b.id, b.name]));
   const seen = new Map<string, ParsedRow>();
+  /** comparable(model text) → name of the model to create, so "Disc-5nD" and "Disc5nD" become one. */
+  const newModels = new Map<string, string>();
+  const target = ctx.createModelsIn ?? null;
 
   return rows.map((r) => {
     const errors = [...r.errors];
-    const match = matchCatalog(ctx.brands, r.brandText, r.modelText);
+    const warnings = [...r.warnings];
+    const match = findModel(ctx.brands, r.brandText, r.modelText);
+    let newModel: string | null = null;
     if (!match.modelId) {
       const what = [r.brandText, r.modelText].filter(Boolean).join(' ');
-      errors.push(
-        `Modelo "${what}" no está en el catálogo: agrégalo, o agrégalo como alias, en Admin → Catálogo`,
-      );
+      if (r.brandText && !match.brand) {
+        errors.push(`Marca "${r.brandText}" no está en el catálogo: agrégala en Admin → Catálogo`);
+      } else if (!r.modelText) {
+        errors.push(
+          match.brand
+            ? `Falta el modelo: ${match.brand.name} tiene varios modelos y la fila no dice cuál`
+            : 'Falta el modelo: agrega una columna Modelo o pon el modelo como nombre de la hoja',
+        );
+      } else if (target && (!match.brand || match.brand.id === target.id)) {
+        const key = comparable(r.modelText);
+        if (!newModels.has(key)) newModels.set(key, r.modelText.trim().slice(0, 80));
+        newModel = newModels.get(key)!;
+        warnings.push(`Modelo nuevo: se agrega "${newModel}" a ${target.name} en el catálogo`);
+      } else {
+        errors.push(
+          `Modelo "${what}" no está en el catálogo: agrégalo, o agrégalo como alias, en Admin → Catálogo`,
+        );
+      }
     }
 
     let branchId: string | null = ctx.defaultBranchId;
@@ -359,6 +478,7 @@ export function resolveRows(rows: ParsedRow[], ctx: ImportContext): ResolvedRow[
       if (!branchId) errors.push(`Sucursal "${r.branchText}" no existe: agrégala en Admin → Sucursales`);
     }
     if (!r.status) errors.push('Falta el estado (Estatus Final o Estatus Inicial)');
+    if (r.placeholder) warnings.push('Sin serial: se registra con serial provisional por la MAC');
 
     let result: ImportRowResult = 'NEW';
     let message: string | null = null;
@@ -375,17 +495,21 @@ export function resolveRows(rows: ParsedRow[], ctx: ImportContext): ResolvedRow[
     } else if (errors.length) {
       result = 'ERROR';
       message = errors.join('. ');
-    } else if (r.placeholder) {
-      message = 'Sin serial: se registra con serial provisional por la MAC';
+    } else if (warnings.length) {
+      message = warnings.join('. ');
     }
     if (r.serial && !seen.has(r.serial)) seen.set(r.serial, r);
+
+    let model: string | null = r.modelText;
+    if (match.modelId) model = modelNames.get(match.modelId) ?? null;
+    else if (newModel && target) model = `${target.name} ${newModel}`;
 
     return {
       sheet: r.sheet,
       row: r.row,
       serial: r.serial,
       mac: r.mac,
-      model: match.modelId ? (modelNames.get(match.modelId) ?? null) : r.modelText,
+      model,
       branch: branchId ? (branchNames.get(branchId) ?? null) : r.branchText,
       status: r.status,
       date: r.date?.toISOString() ?? null,
@@ -393,12 +517,18 @@ export function resolveRows(rows: ParsedRow[], ctx: ImportContext): ResolvedRow[
       result,
       message,
       modelId: match.modelId,
+      newModel: result === 'NEW' ? newModel : null,
       branchId,
       gponSn: r.gponSn,
       dateValue: r.date,
     };
   });
 }
+
+/** Distinct models a set of rows would create, in the order they first appear. */
+export const modelsToCreate = (rows: ResolvedRow[]) => [
+  ...new Set(rows.flatMap((r) => (r.result === 'NEW' && r.newModel ? [r.newModel] : []))),
+];
 
 export function summarize(rows: Array<{ result: ImportRowResult }>): Record<ImportRowResult, number> {
   const summary: Record<ImportRowResult, number> = { NEW: 0, EXISTS: 0, ERROR: 0, SKIPPED: 0 };

@@ -202,6 +202,8 @@ export interface ImportPreviewDto {
   sheets: ImportSheetDto[];
   rows: ImportRowDto[];
   summary: Record<ImportRowResult, number>;
+  /** Catalog models the import creates ("Crear los modelos que falten"), as "Brand Model". */
+  newModels: string[];
 }
 
 export interface ImportResultDto extends ImportPreviewDto {

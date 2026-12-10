@@ -8,6 +8,7 @@ export const STATUS_LABELS: Record<DeviceStatus, string> = {
   NO_POWER: 'No enciende',
   NEEDS_NETINSTALL: 'Requiere Netinstall',
   E_WASTE: 'Reciclaje electrónico',
+  IN_REVIEW: 'En revisión',
 };
 
 export const ROLE_LABELS: Record<Role, string> = {

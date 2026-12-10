@@ -26,6 +26,8 @@ export const DeviceStatus = {
   NO_POWER: 'NO_POWER',
   NEEDS_NETINSTALL: 'NEEDS_NETINSTALL',
   E_WASTE: 'E_WASTE',
+  /** Waiting for a technician to decide ("En evaluación", imported rows without a status). */
+  IN_REVIEW: 'IN_REVIEW',
 } as const;
 export type DeviceStatus = (typeof DeviceStatus)[keyof typeof DeviceStatus];
 export const DEVICE_STATUSES = Object.values(DeviceStatus) as [DeviceStatus, ...DeviceStatus[]];

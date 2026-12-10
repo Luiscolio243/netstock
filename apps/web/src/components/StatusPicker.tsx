@@ -24,7 +24,6 @@ export function StatusPicker({
               selected
                 ? 'border-brand-400 bg-brand-500/10 text-slate-50'
                 : 'border-slate-700 bg-slate-900 text-slate-300 hover:border-slate-600',
-              status === 'E_WASTE' && 'col-span-2',
             )}
           >
             <input

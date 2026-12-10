@@ -77,8 +77,10 @@ lista filtrada se exporta a un `.xlsx` real (encabezados, autofiltro y fechas en
 
 El historial que ya existía en Excel no se pierde: en **Admin → Importar** se sube el `.xlsx` y se ve una vista
 previa fila por fila (nuevo, ya registrado, sin serial o con error y por qué) antes de guardar nada. Reconoce las
-columnas del formato del taller (Fecha revisión, Sucursal Origen, Numero Serie, Estatus Inicial/Final,
-Observaciones) y las del Excel que exporta NetStock; el modelo sale de la columna Modelo o del nombre de la hoja.
+columnas de los Excel del taller (una hoja por modelo de MikroTik, o una hoja por día de revisión de ONUs con MAC,
+PON S/N y potencia) y las del Excel que exporta NetStock; el modelo sale de la columna Modelo o del nombre de la
+hoja, y los modelos que falten se pueden crear en el catálogo en el mismo paso. Las filas sin estatus quedan
+"En revisión".
 Los equipos importados conservan su fecha original y quedan con el origen "Excel" en el historial.
 
 ### Panel para el administrador
@@ -211,8 +213,8 @@ producción `StorageService` se cambiaría por S3/R2).
 
 | Suite                       | Tests | Qué cubre                                                                      |
 | --------------------------- | ----: | ------------------------------------------------------------------------------ |
-| API unitarios (Vitest)      |   123 | Equipos, auth, visión, agente, usuarios, guards, panel, Excel, importación     |
-| API e2e (Supertest + PG 17) |    31 | Login → alta → duplicado 409 → historial → importación; matriz de permisos     |
+| API unitarios (Vitest)      |   131 | Equipos, auth, visión, agente, usuarios, guards, panel, Excel, importación     |
+| API e2e (Supertest + PG 17) |    32 | Login → alta → duplicado 409 → historial → importación; matriz de permisos     |
 | Shared                      |    29 | Normalización de MAC/serial/GPON, clasificación de códigos, respuesta de la IA |
 | Web                         |     7 | Asignación de códigos escaneados a S/N, MAC y GPON SN                          |
 | Agente (pytest)             |    44 | MNDP, cola SQLite, reintentos, duplicados, Netinstall                          |

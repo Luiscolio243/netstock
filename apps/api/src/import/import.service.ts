@@ -1,5 +1,6 @@
 import { BadRequestException, Inject, Injectable, Logger, PayloadTooLargeException } from '@nestjs/common';
-import type { ImportPreviewDto, ImportResultDto } from '@netstock/shared';
+import type { ImportDevicesInput, ImportPreviewDto, ImportResultDto } from '@netstock/shared';
+import type { DeviceType } from '../generated/prisma/client.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { ENV, type Env } from '../config/env.js';
 import { PrismaService } from '../prisma/prisma.service.js';
@@ -7,6 +8,7 @@ import {
   IMPORT_MAX_ROWS,
   extractRows,
   looksLikeXlsx,
+  modelsToCreate,
   readWorkbook,
   resolveRows,
   summarize,
@@ -19,7 +21,8 @@ const CHUNK = 500;
 /**
  * Loads devices from an Excel file. The preview and the import run the same analysis on the same file,
  * so nothing has to be kept between the two requests; only rows that were NEW are written, in one
- * transaction, with a CREATED history event (source IMPORT) dated with the sheet's date.
+ * transaction, with a CREATED history event (source IMPORT) dated with the sheet's date. When the
+ * admin asks for it, models missing from the catalog are created in that same transaction.
  */
 @Injectable()
 export class ImportService {
@@ -30,19 +33,32 @@ export class ImportService {
     @Inject(ENV) private readonly env: Env,
   ) {}
 
-  async preview(file: Buffer, user: AuthUser, branchId?: string | null): Promise<ImportPreviewDto> {
-    const { dto } = await this.analyze(file, user, branchId);
+  async preview(file: Buffer, user: AuthUser, options: ImportDevicesInput = {}): Promise<ImportPreviewDto> {
+    const { dto } = await this.analyze(file, user, options);
     return dto;
   }
 
-  async import(file: Buffer, user: AuthUser, branchId?: string | null): Promise<ImportResultDto> {
-    const { dto, rows } = await this.analyze(file, user, branchId);
+  async import(file: Buffer, user: AuthUser, options: ImportDevicesInput = {}): Promise<ImportResultDto> {
+    const { dto, rows, createIn } = await this.analyze(file, user, options);
     const pending = rows.filter((r) => r.result === 'NEW');
     const now = new Date();
     const created = new Set<string>();
 
     await this.prisma.$transaction(
       async (tx) => {
+        const newModelIds = new Map<string, string>();
+        for (const name of modelsToCreate(rows)) {
+          // upsert: a model added in Catálogo with this exact name since the preview is reused.
+          const model = await tx.deviceModel.upsert({
+            where: { brandId_name: { brandId: createIn!.id, name } },
+            update: {},
+            create: { brandId: createIn!.id, name, type: createIn!.type },
+            select: { id: true },
+          });
+          newModelIds.set(name, model.id);
+        }
+        for (const r of pending) if (r.newModel) r.modelId = newModelIds.get(r.newModel)!;
+
         for (let i = 0; i < pending.length; i += CHUNK) {
           const chunk = pending.slice(i, i + CHUNK);
           // skipDuplicates: a serial registered by someone else since the preview is left alone.
@@ -88,15 +104,21 @@ export class ImportService {
         ? { ...r, result: 'EXISTS' as const, message: 'Se registró mientras importabas: se deja como está' }
         : r,
     );
-    this.logger.log(`[Import] user=${user.username} created=${created.size} rows=${rows.length}`);
+    this.logger.log(
+      `[Import] user=${user.username} created=${created.size} rows=${rows.length} newModels=${dto.newModels.length}`,
+    );
     return { ...dto, rows: finalRows, summary: summarize(finalRows), created: created.size };
   }
 
   private async analyze(
     file: Buffer,
     user: AuthUser,
-    branchId?: string | null,
-  ): Promise<{ dto: ImportPreviewDto; rows: ResolvedRow[] }> {
+    { branchId, createModelsBrandId }: ImportDevicesInput,
+  ): Promise<{
+    dto: ImportPreviewDto;
+    rows: ResolvedRow[];
+    createIn: { id: string; name: string; type: DeviceType } | null;
+  }> {
     if (!looksLikeXlsx(file)) {
       throw new BadRequestException({
         statusCode: 400,
@@ -130,7 +152,7 @@ export class ImportService {
         select: {
           id: true,
           name: true,
-          models: { where: { active: true }, select: { id: true, name: true, aliases: true } },
+          models: { where: { active: true }, select: { id: true, name: true, aliases: true, type: true } },
         },
         orderBy: { name: 'asc' },
       }),
@@ -149,6 +171,24 @@ export class ImportService {
       });
     }
 
+    let createIn: { id: string; name: string; type: DeviceType } | null = null;
+    if (createModelsBrandId) {
+      const brand = brands.find((b) => b.id === createModelsBrandId);
+      if (!brand) {
+        throw new BadRequestException({
+          statusCode: 400,
+          code: 'IMPORT_BAD_BRAND',
+          message: 'Elige una marca activa para crear los modelos que falten',
+        });
+      }
+      // New models get the brand's usual type: ONU for Cdata/Tenda, router/antenna for MikroTik.
+      const types = brand.models.map((m) => m.type);
+      const usual = (['ONU', 'ROUTER', 'OTHER'] as const)
+        .map((t) => [t, types.filter((x) => x === t).length] as const)
+        .sort((a, b) => b[1] - a[1])[0];
+      createIn = { id: brand.id, name: brand.name, type: usual[1] > 0 ? usual[0] : 'OTHER' };
+    }
+
     const serials = [...new Set(extracted.rows.flatMap((r) => (r.serial ? [r.serial] : [])))];
     const existing = new Set<string>();
     for (let i = 0; i < serials.length; i += 1000) {
@@ -164,11 +204,16 @@ export class ImportService {
       branches,
       defaultBranchId,
       existingSerials: existing,
+      createModelsIn: createIn,
     });
-    const publicRows = rows.map(({ modelId: _m, branchId: _b, gponSn: _g, dateValue: _d, ...row }) => row);
+    const publicRows = rows.map(
+      ({ modelId: _m, newModel: _n, branchId: _b, gponSn: _g, dateValue: _d, ...row }) => row,
+    );
+    const newModels = modelsToCreate(rows).map((name) => `${createIn!.name} ${name}`);
     return {
-      dto: { sheets: extracted.sheets, rows: publicRows, summary: summarize(rows) },
+      dto: { sheets: extracted.sheets, rows: publicRows, summary: summarize(rows), newModels },
       rows,
+      createIn,
     };
   }
 }

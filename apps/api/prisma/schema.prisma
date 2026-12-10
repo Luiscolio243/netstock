@@ -30,6 +30,8 @@ enum DeviceStatus {
   NO_POWER
   NEEDS_NETINSTALL
   E_WASTE
+  /// Waiting for a technician to decide.
+  IN_REVIEW
 }
 
 enum CaptureSource {

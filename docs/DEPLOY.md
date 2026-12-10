@@ -78,8 +78,9 @@ vacía; no toca nada más. Después vuelve a poner `DEMO_CLEANUP=false` (correrl
 claro). `DEMO_SEED` y `DEMO_CLEANUP` juntos detienen el seed con error.
 
 Para cargar el Excel histórico: entra como `admin` → **Admin → Importar**, sube el `.xlsx`, revisa la vista previa y
-confirma. Si un modelo sale como "no está en el catálogo", agrégalo (o como alias, por ejemplo el nombre de la hoja)
-en **Admin → Catálogo** y vuelve a cargar el archivo: los equipos ya importados salen como "Ya registrados".
+confirma. Si un modelo sale como "no está en el catálogo", marca **Crear en el catálogo los modelos que falten** (o
+agrégalo, o como alias, en **Admin → Catálogo**). Una sucursal que no existe hay que crearla antes en **Admin →
+Sucursales**. Volver a cargar el mismo archivo es seguro: los equipos ya importados salen como "Ya registrados".
 
 ## Despliegues siguientes
 
