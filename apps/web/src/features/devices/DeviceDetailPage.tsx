@@ -1,10 +1,19 @@
-import { SOURCE_LABELS, type DeviceStatus } from '@netstock/shared';
-import { AlertTriangle, CheckCheck, History, Pencil, ScanLine, Trash2 } from 'lucide-react';
+import { isPlaceholderSerial, type DeviceStatus } from '@netstock/shared';
+import { AlertTriangle, CheckCheck, History, Pencil, RadioTower, ScanLine, Trash2 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
 import { StatusPicker } from '../../components/StatusPicker';
-import { Button, Card, EmptyState, Field, Spinner, StatusBadge, Textarea } from '../../components/ui';
+import {
+  Button,
+  Card,
+  EmptyState,
+  Field,
+  SourceBadge,
+  Spinner,
+  StatusBadge,
+  Textarea,
+} from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime } from '../../lib/format';
@@ -90,6 +99,14 @@ export function DeviceDetailPage() {
         </Link>
       </div>
 
+      {isPlaceholderSerial(device.serial) && (
+        <div className="flex items-start gap-2 rounded-xl border border-violet-400/30 bg-violet-500/10 p-3 text-sm text-violet-100">
+          <RadioTower className="mt-0.5 size-4 shrink-0 text-violet-300" aria-hidden />
+          Serial provisional: el agente detectó este equipo por MAC pero no pudo leerlo. Cuando lo vuelva a
+          leer (por ejemplo después del Netinstall) se reemplaza por el serial real.
+        </div>
+      )}
+
       {device.warnings.length > 0 && (
         <div
           className="space-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200"
@@ -109,6 +126,12 @@ export function DeviceDetailPage() {
           <Row label="GPON SN">
             {device.gponSn ? <span className="font-mono">{device.gponSn}</span> : '—'}
           </Row>
+          {device.identity && <Row label="Identity">{device.identity}</Row>}
+          {device.firmware && (
+            <Row label="RouterOS">
+              <span className="font-mono">{device.firmware}</span>
+            </Row>
+          )}
           {Object.entries(device.extraIds ?? {}).map(([k, v]) => (
             <Row key={k} label={k}>
               <span className="font-mono">{v}</span>
@@ -121,7 +144,9 @@ export function DeviceDetailPage() {
               <span className="block text-xs text-slate-400">por {device.createdBy.name}</span>
             )}
           </Row>
-          <Row label="Captura">{SOURCE_LABELS[device.source]}</Row>
+          <Row label="Origen">
+            <SourceBadge source={device.source} />
+          </Row>
         </dl>
         {device.notes && (
           <p className="mt-2 rounded-lg bg-slate-950 p-3 text-sm text-slate-300">{device.notes}</p>

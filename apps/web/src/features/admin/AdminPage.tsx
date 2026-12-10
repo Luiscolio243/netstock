@@ -1,6 +1,7 @@
 import { useState } from 'react';
 import { PageHeader } from '../../components/ui';
 import { cn } from '../../lib/format';
+import { AgentKeysAdmin } from './AgentKeysAdmin';
 import { BranchesAdmin } from './BranchesAdmin';
 import { CatalogAdmin } from './CatalogAdmin';
 import { UsersAdmin } from './UsersAdmin';
@@ -9,6 +10,7 @@ const TABS = [
   { id: 'users', label: 'Usuarios', Component: UsersAdmin },
   { id: 'catalog', label: 'Catálogo', Component: CatalogAdmin },
   { id: 'branches', label: 'Sucursales', Component: BranchesAdmin },
+  { id: 'agents', label: 'Agentes', Component: AgentKeysAdmin },
 ] as const;
 
 export function AdminPage() {
@@ -18,7 +20,7 @@ export function AdminPage() {
   return (
     <div>
       <PageHeader title="Administración" />
-      <div role="tablist" className="mb-4 grid grid-cols-3 gap-1 rounded-xl bg-slate-900 p-1">
+      <div role="tablist" className="mb-4 grid grid-cols-4 gap-1 rounded-xl bg-slate-900 p-1">
         {TABS.map((t) => (
           <button
             key={t.id}

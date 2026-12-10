@@ -29,9 +29,11 @@ import {
 /** Who performed an action: a logged-in user now, the MikroTik agent in phase 3. */
 export interface Actor {
   userId: string | null;
-  /** Free-form label for non-user actors, e.g. "agent:LMM". */
+  /** Free-form label for non-user actors, e.g. "agent:Banco LMM". */
   label?: string;
   branchId: string | null;
+  /** When it happened, if not now (agent reports sent later from its offline queue). */
+  occurredAt?: Date;
 }
 
 export interface UploadedPhoto {
@@ -40,7 +42,17 @@ export interface UploadedPhoto {
 }
 
 /** Fields whose changes are written to the event history. */
-const TRACKED_FIELDS = ['serial', 'mac', 'gponSn', 'extraIds', 'modelId', 'notes', 'branchId'] as const;
+const TRACKED_FIELDS = [
+  'serial',
+  'mac',
+  'gponSn',
+  'extraIds',
+  'modelId',
+  'notes',
+  'firmware',
+  'identity',
+  'branchId',
+] as const;
 type TrackedField = (typeof TRACKED_FIELDS)[number];
 
 @Injectable()
@@ -66,9 +78,12 @@ export class DevicesService {
           modelId: input.modelId,
           status: input.status,
           notes: input.notes ?? null,
+          firmware: input.firmware ?? null,
+          identity: input.identity ?? null,
           source: input.source,
           branchId,
           createdById: actor.userId,
+          createdAt: actor.occurredAt,
           events: {
             create: {
               type: 'CREATED',
@@ -76,6 +91,7 @@ export class DevicesService {
               notes: input.notes ?? null,
               actorUserId: actor.userId,
               actorLabel: actor.label ?? null,
+              createdAt: actor.occurredAt,
             },
           },
         },
@@ -159,6 +175,7 @@ export class DevicesService {
           notes: input.eventNote ?? null,
           actorUserId: actor.userId,
           actorLabel: actor.label ?? null,
+          createdAt: actor.occurredAt,
         },
       },
     };
@@ -260,6 +277,7 @@ export class DevicesService {
   private buildWhere(query: ListDevicesQuery): Prisma.DeviceWhereInput {
     const where: Prisma.DeviceWhereInput = {
       status: query.status,
+      source: query.source,
       modelId: query.modelId,
       branchId: query.branchId,
     };
@@ -267,7 +285,13 @@ export class DevicesService {
     if (query.from || query.to) where.createdAt = { gte: query.from, lte: query.to };
     if (query.q) {
       const contains = { contains: query.q, mode: 'insensitive' as const };
-      where.OR = [{ serial: contains }, { mac: contains }, { gponSn: contains }, { notes: contains }];
+      where.OR = [
+        { serial: contains },
+        { mac: contains },
+        { gponSn: contains },
+        { identity: contains },
+        { notes: contains },
+      ];
     }
     return where;
   }

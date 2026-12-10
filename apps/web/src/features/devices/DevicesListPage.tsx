@@ -1,8 +1,24 @@
-import { DEVICE_STATUSES, STATUS_LABELS, type DeviceStatus } from '@netstock/shared';
+import {
+  CAPTURE_SOURCES,
+  DEVICE_STATUSES,
+  SOURCE_LABELS,
+  STATUS_LABELS,
+  type CaptureSource,
+  type DeviceStatus,
+} from '@netstock/shared';
 import { ChevronLeft, ChevronRight, PackageSearch, Plus, Search } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { Link, useSearchParams } from 'react-router';
-import { Button, EmptyState, Input, PageHeader, Select, Spinner, StatusBadge } from '../../components/ui';
+import {
+  Button,
+  EmptyState,
+  Input,
+  PageHeader,
+  Select,
+  SourceBadge,
+  Spinner,
+  StatusBadge,
+} from '../../components/ui';
 import { formatDate } from '../../lib/format';
 import { useBranches, useBrands, useDevices } from '../../lib/queries';
 
@@ -11,6 +27,7 @@ export function DevicesListPage() {
   const filters = {
     q: params.get('q') ?? '',
     status: (params.get('status') ?? '') as DeviceStatus | '',
+    source: (params.get('source') ?? '') as CaptureSource | '',
     brandId: params.get('brandId') ?? '',
     branchId: params.get('branchId') ?? '',
     from: params.get('from') ?? '',
@@ -64,7 +81,7 @@ export function DevicesListPage() {
           <Input
             type="search"
             aria-label="Buscar"
-            placeholder="Buscar por serial, MAC, GPON SN o notas"
+            placeholder="Buscar por serial, MAC, GPON SN, identity o notas"
             className="pl-9"
             value={search}
             onChange={(e) => setSearch(e.target.value)}
@@ -96,8 +113,19 @@ export function DevicesListPage() {
             ))}
           </Select>
           <Select
+            aria-label="Filtrar por origen"
+            value={filters.source}
+            onChange={(e) => setFilter('source', e.target.value)}
+          >
+            <option value="">Todos los orígenes</option>
+            {CAPTURE_SOURCES.map((s) => (
+              <option key={s} value={s}>
+                {SOURCE_LABELS[s]}
+              </option>
+            ))}
+          </Select>
+          <Select
             aria-label="Filtrar por sucursal"
-            className="col-span-2"
             value={filters.branchId}
             onChange={(e) => setFilter('branchId', e.target.value)}
           >
@@ -133,7 +161,13 @@ export function DevicesListPage() {
         <Spinner />
       ) : !data?.items.length ? (
         <EmptyState icon={<PackageSearch className="size-8" />} title="Sin resultados">
-          {filters.q || filters.status || filters.brandId || filters.branchId || filters.from || filters.to
+          {filters.q ||
+          filters.status ||
+          filters.source ||
+          filters.brandId ||
+          filters.branchId ||
+          filters.from ||
+          filters.to
             ? 'Prueba con otros filtros.'
             : 'Aún no hay equipos registrados.'}
         </EmptyState>
@@ -153,7 +187,10 @@ export function DevicesListPage() {
                     {d.model.brand.name} {d.model.name} · {formatDate(d.createdAt)}
                   </p>
                 </div>
-                <StatusBadge status={d.status} />
+                <div className="flex shrink-0 flex-col items-end gap-1">
+                  <StatusBadge status={d.status} />
+                  <SourceBadge source={d.source} />
+                </div>
               </Link>
             </li>
           ))}

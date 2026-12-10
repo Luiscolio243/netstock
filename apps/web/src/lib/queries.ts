@@ -1,5 +1,9 @@
 import type {
+  AgentKeyDto,
   BranchDto,
+  CaptureSource,
+  CreateAgentKeyInput,
+  CreatedAgentKeyDto,
   BrandDto,
   CreateBranchInput,
   CreateBrandInput,
@@ -27,6 +31,7 @@ export const keys = {
   brands: (all = false) => ['catalog', 'brands', all] as const,
   branches: ['branches'] as const,
   users: ['users'] as const,
+  agentKeys: ['agent-keys'] as const,
   devices: (filters: DeviceFilters) => ['devices', 'list', filters] as const,
   device: (id: string) => ['devices', 'detail', id] as const,
 };
@@ -34,6 +39,7 @@ export const keys = {
 export interface DeviceFilters {
   q?: string;
   status?: DeviceStatus | '';
+  source?: CaptureSource | '';
   brandId?: string;
   branchId?: string;
   /** Calendar days (YYYY-MM-DD) in the device's local time zone. */
@@ -100,6 +106,24 @@ export function useBranchMutations() {
     update: useMutation({
       mutationFn: ({ id, ...body }: UpdateBranchInput & { id: string }) =>
         api<BranchDto>(`/branches/${id}`, { method: 'PATCH', body }),
+      onSuccess: invalidate,
+    }),
+  };
+}
+
+export const useAgentKeys = () =>
+  useQuery({ queryKey: keys.agentKeys, queryFn: () => api<AgentKeyDto[]>('/agent-keys') });
+
+export function useAgentKeyMutations() {
+  const invalidate = useInvalidate(keys.agentKeys);
+  return {
+    create: useMutation({
+      mutationFn: (body: CreateAgentKeyInput) =>
+        api<CreatedAgentKeyDto>('/agent-keys', { method: 'POST', body }),
+      onSuccess: invalidate,
+    }),
+    revoke: useMutation({
+      mutationFn: (id: string) => api<AgentKeyDto>(`/agent-keys/${id}`, { method: 'DELETE' }),
       onSuccess: invalidate,
     }),
   };

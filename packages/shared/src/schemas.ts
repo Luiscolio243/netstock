@@ -144,6 +144,8 @@ export const createDeviceSchema = z.object({
   modelId: id,
   status: z.enum(DEVICE_STATUSES),
   notes: optionalText(1000),
+  firmware: optionalText(64),
+  identity: optionalText(128),
   source: z.enum(CAPTURE_SOURCES).default('MANUAL'),
   /** Optional: empty means the API falls back to the user's branch. */
   branchId: z
@@ -164,6 +166,7 @@ export type UpdateDeviceData = z.output<typeof updateDeviceSchema>;
 export const listDevicesQuerySchema = z.object({
   q: z.string().trim().max(64).optional(),
   status: z.enum(DEVICE_STATUSES).optional(),
+  source: z.enum(CAPTURE_SOURCES).optional(),
   brandId: id.optional(),
   modelId: id.optional(),
   branchId: id.optional(),
@@ -175,3 +178,55 @@ export const listDevicesQuerySchema = z.object({
 export type ListDevicesQuery = z.output<typeof listDevicesQuerySchema>;
 
 export const lookupDeviceQuerySchema = z.object({ serial });
+
+// ---------- MikroTik agent ----------
+
+export const createAgentKeySchema = z.object({
+  name: z.string().trim().min(2, 'Nombre muy corto').max(60),
+  /** Optional: restricts the key to one branch. */
+  branchId: z
+    .string()
+    .transform((v) => (v === '' ? null : v))
+    .nullish(),
+});
+export type CreateAgentKeyInput = z.input<typeof createAgentKeySchema>;
+export type CreateAgentKeyData = z.output<typeof createAgentKeySchema>;
+
+/** What the agent reports for each device it sees (POST /api/agent/devices). */
+export const agentDeviceReportSchema = z.object({
+  /** Empty when the device could not be read (it is then identified by its MAC). */
+  serial: z
+    .string()
+    .trim()
+    .max(64)
+    .transform((v) => (v === '' ? null : normalizeSerial(v)))
+    .refine((v) => v === null || v.length >= 3, 'El serial es muy corto')
+    .nullish(),
+  /** MAC from MNDP: always present, it is how the agent sees the device. */
+  mac: z
+    .string()
+    .trim()
+    .transform((v, ctx) => {
+      const normalized = normalizeMac(v);
+      if (!normalized) {
+        ctx.addIssue({ code: 'custom', message: 'MAC inválida' });
+        return z.NEVER;
+      }
+      return normalized;
+    }),
+  /** RouterOS model or MNDP board name, e.g. "RBLHG-5nD". Matched against catalog names and aliases. */
+  model: z.string().trim().min(1, 'Falta el modelo').max(60),
+  firmware: optionalText(64),
+  identity: optionalText(128),
+  /** Branch code, e.g. "LMM". Defaults to the key's branch. */
+  branch: z.string().trim().toUpperCase().max(10).optional(),
+  status: z.enum(DEVICE_STATUSES),
+  /** When the agent saw the device; differs from now for reports sent later from the offline queue. */
+  detectedAt: z.coerce
+    .date()
+    .refine((d) => d.getTime() <= Date.now() + 5 * 60_000, 'La fecha está en el futuro')
+    .optional(),
+  notes: optionalText(500),
+});
+export type AgentDeviceReportInput = z.input<typeof agentDeviceReportSchema>;
+export type AgentDeviceReport = z.output<typeof agentDeviceReportSchema>;

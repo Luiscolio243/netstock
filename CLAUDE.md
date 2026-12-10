@@ -19,17 +19,20 @@ el sistema guarda el historial. Proyecto de portafolio (Full Stack Jr / Backend 
 
 ## Decisiones técnicas (no cambiarlas sin preguntar)
 
-| Tema               | Decisión                                                                   | Motivo                                                                    |
-| ------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
-| Validación         | **zod** en `packages/shared` (no class-validator)                          | Mismas reglas en API y web; Swagger con `z.toJSONSchema`                  |
-| Contraseñas        | **argon2id** (no bcrypt)                                                   | Recomendación actual de OWASP                                             |
-| Lector de etiqueta | `BarcodeDetector` nativo + ponyfill **ZXing WASM** (no html5-qrcode)       | html5-qrcode sin mantenimiento desde 2023; el WASM se precachea (offline) |
-| Tests              | **Vitest** (no Jest)                                                       | NestJS 12 es ESM-only y su plantilla trae Vitest; misma API que Jest      |
-| Rol técnico        | `TECHNICIAN` en código, "Técnico" en la UI                                 | Código en inglés                                                          |
-| Auth               | Access JWT en memoria (15 min) + refresh rotativo en cookie httpOnly       | Detección de reuso con gracia de 10 s; login limitado a 5/min             |
-| Prisma 7           | Generador `prisma-client` (ESM) en `apps/api/src/generated` + `PrismaPg`   | El CLI no lee `.env` solo: `prisma.config.ts` usa `process.loadEnvFile`   |
-| IA de visión       | `VisionProvider` con `fetch` directo (sin SDKs); Gemini → Groq de respaldo | Cambiar de proveedor o modelo es solo `.env`; los modelos gratis cambian  |
-| Puertos locales    | PostgreSQL **5433**, web Docker **8088**, web dev 5173, API 3000           | La PC del usuario ya usa 5432 (PostgreSQL nativo) y 8080                  |
+| Tema               | Decisión                                                                       | Motivo                                                                    |
+| ------------------ | ------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Validación         | **zod** en `packages/shared` (no class-validator)                              | Mismas reglas en API y web; Swagger con `z.toJSONSchema`                  |
+| Contraseñas        | **argon2id** (no bcrypt)                                                       | Recomendación actual de OWASP                                             |
+| Lector de etiqueta | `BarcodeDetector` nativo + ponyfill **ZXing WASM** (no html5-qrcode)           | html5-qrcode sin mantenimiento desde 2023; el WASM se precachea (offline) |
+| Tests              | **Vitest** (no Jest)                                                           | NestJS 12 es ESM-only y su plantilla trae Vitest; misma API que Jest      |
+| Rol técnico        | `TECHNICIAN` en código, "Técnico" en la UI                                     | Código en inglés                                                          |
+| Auth               | Access JWT en memoria (15 min) + refresh rotativo en cookie httpOnly           | Detección de reuso con gracia de 10 s; login limitado a 5/min             |
+| Prisma 7           | Generador `prisma-client` (ESM) en `apps/api/src/generated` + `PrismaPg`       | El CLI no lee `.env` solo: `prisma.config.ts` usa `process.loadEnvFile`   |
+| IA de visión       | `VisionProvider` con `fetch` directo (sin SDKs); Gemini → Groq de respaldo     | Cambiar de proveedor o modelo es solo `.env`; los modelos gratis cambian  |
+| API keys de agente | `nsk_` + 256 bits aleatorios, se guarda **SHA-256** (no argon2), `X-Agent-Key` | Key de alta entropía: argon2 solo frenaría cada envío del agente          |
+| Equipo sin serial  | Serial provisional `SIN-SN-<MAC>`; el agente lo reemplaza al leer el real      | Serial sigue obligatorio y único; no hay que tocar la UI                  |
+| Cola del agente    | SQLite (stdlib) _write-ahead_: se guarda antes de enviar                       | Nada se pierde si se cae la API o se cierra el agente                     |
+| Puertos locales    | PostgreSQL **5433**, web Docker **8088**, web dev 5173, API 3000               | La PC del usuario ya usa 5432 (PostgreSQL nativo) y 8080                  |
 
 ## Estructura
 
@@ -40,14 +43,15 @@ apps/api         NestJS 12 + Prisma 7 + PostgreSQL 17 (Swagger en /api/docs)
   src/devices    CRUD de equipos, lookup por serial, eventos de historial, fotos
   src/catalog    marcas y modelos (alias y patrón de serial para futuras marcas)
   src/vision     lectura de etiquetas con IA: proveedores, fallback, límite por usuario, log
+  src/agent      API keys del agente (admin) y POST /agent/devices (upsert con historial)
   src/branches   sucursales · src/users (solo ADMIN) · src/storage (disco local)
 apps/web         React 19 + Vite 8 + Tailwind 4 + TanStack Query, PWA (vite-plugin-pwa)
   src/features/scan     escáner continuo + asignación de códigos a S/N / MAC / GPON SN + "Leer con IA"
   src/features/devices  lista con filtros, alta, detalle con historial, edición
-  src/features/admin    usuarios, catálogo, sucursales
+  src/features/admin    usuarios, catálogo, sucursales, API keys del agente
 packages/shared  enums, etiquetas en español, schemas zod, helpers de identificadores
 scripts/         dev-certs.ps1 (HTTPS local con mkcert)
-agent/           (Fase 3) agente MikroTik en Python
+agent/           agente MikroTik en Python (netstock_agent/, tests/, config.example.yaml, iniciar.bat)
 ```
 
 ## Comandos
@@ -60,6 +64,7 @@ npm run db:seed          # sucursal, catálogo, admin y técnico de prueba
 npm run dev              # API :3000 + web :5173 (HTTPS si existe apps/web/certs)
 npm run certs            # certificado HTTPS local para probar en la WiFi
 npm run tunnel           # túnel de Cloudflare a npm run dev (redes con aislamiento de clientes)
+cd agent; .venv\Scripts\python -m pytest     # tests del agente (crear .venv: ver agent/README.md)
 npm run lint; npm run typecheck; npm test; npm run build
 docker compose up -d --build   # stack completo en http://localhost:8088
 ```
@@ -67,6 +72,7 @@ docker compose up -d --build   # stack completo en http://localhost:8088
 Para probar la IA hace falta al menos `GEMINI_API_KEY` o `GROQ_API_KEY` en `.env` (reiniciar `npm run dev`).
 Los nombres de modelo por defecto se revisaron en dic-2026; si un proveedor responde 404/400 por modelo, cambiar
 `GEMINI_MODEL` / `GROQ_MODEL`. El puerto 3001 de la PC ya está ocupado por otro programa.
+El agente usa el UDP 5678: Winbox no puede estar abierto a la vez. Python 3.14 en la PC del usuario.
 
 Notas del entorno del usuario: la WiFi `hotspotDEMOs` es abierta y aísla a los clientes, así que el celular no llega
 a la IP de la PC; para probar en el celular usar `npm run tunnel`. Además: el registro de npm es lento (usar `--prefer-offline`) y la telemetría de Prisma se
@@ -112,9 +118,27 @@ winget, abrir una terminal nueva.
   El almacenamiento sigue detrás de `StorageService` (disco local; S3/R2 = otra implementación).
 - **Tests:** shared 29, api 33, web 7.
 
+### ✅ Fase 3 — Agente MikroTik (terminada)
+
+- **API:** tabla `AgentKey` (hash SHA-256, prefijo visible, sucursal opcional, último uso, revocada).
+  - Admin: `GET/POST /api/agent-keys`, `DELETE /api/agent-keys/:id` (revoca). La key completa solo sale al crearla.
+  - Agente (`@Public()` + `AgentKeyGuard`, header `X-Agent-Key`): `GET /api/agent/ping`, `POST /api/agent/devices`.
+    El JWT de usuario no sirve en rutas del agente y la key no sirve en rutas de usuario.
+  - Upsert: busca por serial → serial provisional `SIN-SN-<MAC>` → (si no trae serial) último equipo con esa MAC.
+    Crear/actualizar pasa por `DevicesService`, así que queda en el historial con actor `agent:<nombre de la key>`.
+    `detectedAt` (hora de detección, útil para la cola) se usa como fecha del evento.
+  - Modelo desconocido → se crea solo bajo la marca MikroTik (tipo Router/Antena, alias = board) y se anota.
+  - Sucursal por código; si la key está limitada a una sucursal, otra → 403.
+  - `Device` ganó `firmware` (versión de RouterOS) e `identity`; la lista filtra por `source`.
+- **Agente (`agent/`):** MNDP (`mndp.py`), lectura API/SSH con varias credenciales (`routeros.py`), IP temporal
+  `/30` con `netsh` (`network.py`), cola SQLite con backoff (`send_queue.py`), cliente HTTP (`api_client.py`),
+  lógica de duplicados/Netinstall (`core.py`), `config.yaml` (ignorado) y modos `--excel`, `--interactive`,
+  `--retry-failed`. Estados en inglés (`NEEDS_NETINSTALL`), ruta `/api/agent/devices` (código en inglés).
+- **Web:** insignia de origen en lista y detalle, filtro por origen, aviso de serial provisional, firmware e
+  identity en el detalle, pestaña Admin → Agentes (crear/copiar una vez/revocar).
+- **Tests:** shared 29, api 48, web 7, agente 44 (pytest).
+
 ### ⏳ Pendiente
 
-- **Fase 3:** agente Python (adaptar `lhg_serial.py`) que hace POST a `/api/devices` con API key; equipos vistos por
-  MNDP que no responden la API → "Requiere Netinstall".
 - **Fase 4:** dashboard, historial y exportación a Excel (Fecha, Sucursal, Marca, Modelo, Serial, MAC, Estado, Notas).
 - **Fase 5:** tests e2e, GitHub Actions (lint + tests), README con diagrama Mermaid y capturas, deploy.

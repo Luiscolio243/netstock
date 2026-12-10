@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { APP_FILTER, APP_GUARD } from '@nestjs/core';
 import { ThrottlerGuard, ThrottlerModule } from '@nestjs/throttler';
+import { AgentModule } from './agent/agent.module.js';
 import { AuthModule } from './auth/auth.module.js';
 import { BranchesModule } from './branches/branches.module.js';
 import { CatalogModule } from './catalog/catalog.module.js';
@@ -26,6 +27,7 @@ import { VisionModule } from './vision/vision.module.js';
     CatalogModule,
     DevicesModule,
     VisionModule,
+    AgentModule,
   ],
   controllers: [HealthController],
   providers: [

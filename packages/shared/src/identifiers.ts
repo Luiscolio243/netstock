@@ -38,6 +38,22 @@ export function normalizeMac(raw: string): string | null {
   return hex ? hex.match(/.{2}/g)!.join(':') : null;
 }
 
+/**
+ * Devices reported by the agent without a readable serial (they need Netinstall) get a provisional serial
+ * built from their MAC. When the agent later reads the real serial it replaces this one, keeping the history.
+ */
+export const PLACEHOLDER_SERIAL_PREFIX = 'SIN-SN-';
+
+export function placeholderSerial(mac: string): string {
+  const hex = macHex(mac);
+  if (!hex) throw new Error(`Invalid MAC: ${mac}`);
+  return PLACEHOLDER_SERIAL_PREFIX + hex;
+}
+
+export function isPlaceholderSerial(serial: string): boolean {
+  return serial.startsWith(PLACEHOLDER_SERIAL_PREFIX);
+}
+
 export function isGponSn(raw: string): boolean {
   return GPON_SN.test(normalizeSerial(raw));
 }

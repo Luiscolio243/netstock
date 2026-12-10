@@ -17,6 +17,7 @@ async function bootstrap(): Promise<void> {
     .setDescription('Inventario de equipos de red (ONUs y MikroTik) para taller de recuperación')
     .setVersion('0.1.0')
     .addBearerAuth()
+    .addApiKey({ type: 'apiKey', in: 'header', name: 'X-Agent-Key' }, 'agent-key')
     .build();
   SwaggerModule.setup('api/docs', app, () => SwaggerModule.createDocument(app, swagger));
 

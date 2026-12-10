@@ -24,6 +24,10 @@ __pycache__/
 *.pyc
 .venv/
 agent/*.xlsx
+agent/config.yaml
+agent/*.db
+agent/*.db-*
+.pytest_cache/
 
 # OS / editors
 .DS_Store

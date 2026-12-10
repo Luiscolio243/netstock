@@ -54,6 +54,8 @@ export interface DeviceDto {
   serial: string;
   mac: string | null;
   gponSn: string | null;
+  firmware: string | null;
+  identity: string | null;
   extraIds: Record<string, string> | null;
   status: DeviceStatus;
   notes: string | null;
@@ -92,4 +94,28 @@ export interface ApiError {
   /** Present on 409 DEVICE_EXISTS: the device that already has that serial. */
   deviceId?: string;
   device?: DeviceDto;
+}
+
+export interface AgentKeyDto {
+  id: string;
+  name: string;
+  /** Visible start of the key, e.g. "nsk_Ab12Cd". */
+  prefix: string;
+  branch: { id: string; name: string; code: string } | null;
+  createdBy: { id: string; name: string } | null;
+  lastUsedAt: string | null;
+  revokedAt: string | null;
+  createdAt: string;
+}
+
+/** Only returned once, right after creating the key. */
+export interface CreatedAgentKeyDto extends AgentKeyDto {
+  key: string;
+}
+
+export interface AgentReportResponse {
+  action: 'created' | 'updated';
+  /** The model was not in the catalog and was added automatically under MikroTik. */
+  modelCreated: boolean;
+  device: DeviceDto;
 }

@@ -222,6 +222,8 @@ describe('diffTracked', () => {
       extraIds: null,
       modelId: 'm',
       notes: 'x',
+      firmware: null,
+      identity: null,
       branchId: 'b',
     };
     expect(diffTracked(current, { serial: 'A', notes: undefined })).toEqual({});

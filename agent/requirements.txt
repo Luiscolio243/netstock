@@ -1,0 +1,6 @@
+librouteros>=3.4
+paramiko>=3.5
+PyYAML>=6.0.2
+requests>=2.32
+# Solo para el modo --excel
+openpyxl>=3.1

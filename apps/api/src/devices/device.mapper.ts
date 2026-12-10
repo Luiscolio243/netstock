@@ -20,6 +20,8 @@ export function toDeviceDto(device: DeviceWithRelations): DeviceDto {
     serial: device.serial,
     mac: device.mac,
     gponSn: device.gponSn,
+    firmware: device.firmware,
+    identity: device.identity,
     extraIds: (device.extraIds as Record<string, string> | null) ?? null,
     status: device.status,
     notes: device.notes,

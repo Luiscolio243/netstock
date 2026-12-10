@@ -3,7 +3,9 @@
 Inventario de equipos de red (ONUs Cdata/Tenda y MikroTik) para el taller de recuperación de un ISP.
 Reemplaza la captura manual en Excel por una PWA que lee las etiquetas con la cámara del celular.
 
-> 🚧 En construcción por fases. **Fase 1 (MVP)** lista: API + base de datos + login con roles + CRUD de equipos + PWA con escaneo de códigos de barras.
+> 🚧 En construcción por fases. Listas: **Fase 1 (MVP)** API + base de datos + login con roles + CRUD de equipos + PWA con
+> escaneo de códigos de barras · **Fase 2** lectura de etiquetas con IA de visión (Gemini → Groq) · **Fase 3** agente
+> MikroTik en Python ([agent/README.md](agent/README.md)).
 > El README completo (arquitectura en Mermaid, capturas y deploy) llega en la Fase 5.
 
 ## Stack
@@ -22,7 +24,7 @@ Reemplaza la captura manual en Excel por una PWA que lee las etiquetas con la c�
 apps/api        API REST (NestJS + Prisma)
 apps/web        PWA (React + Vite)
 packages/shared Schemas zod, enums y helpers compartidos
-agent/          Agente MikroTik en Python (Fase 3)
+agent/          Agente MikroTik en Python: MNDP + API/SSH → NetStock, con cola offline
 ```
 
 ## Correr en local

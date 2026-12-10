@@ -1,5 +1,5 @@
-import { STATUS_LABELS, type DeviceStatus } from '@netstock/shared';
-import { Loader2 } from 'lucide-react';
+import { SOURCE_LABELS, STATUS_LABELS, type CaptureSource, type DeviceStatus } from '@netstock/shared';
+import { Keyboard, Loader2, RadioTower, ScanBarcode, Sparkles, type LucideIcon } from 'lucide-react';
 import {
   forwardRef,
   type ButtonHTMLAttributes,
@@ -138,6 +138,29 @@ export function StatusBadge({ status }: { status: DeviceStatus }) {
     >
       <span className={cn('size-1.5 rounded-full', statusDot[status])} aria-hidden />
       {STATUS_LABELS[status]}
+    </span>
+  );
+}
+
+const sourceStyles: Record<CaptureSource, { icon: LucideIcon; className: string }> = {
+  BARCODE: { icon: ScanBarcode, className: 'text-sky-300 ring-sky-400/30' },
+  MANUAL: { icon: Keyboard, className: 'text-slate-300 ring-slate-500/30' },
+  AI_VISION: { icon: Sparkles, className: 'text-amber-300 ring-amber-400/30' },
+  AGENT: { icon: RadioTower, className: 'text-violet-300 ring-violet-400/30' },
+};
+
+/** Where the record came from: phone scan, typed, AI photo or the MikroTik agent. */
+export function SourceBadge({ source }: { source: CaptureSource }) {
+  const { icon: Icon, className } = sourceStyles[source];
+  return (
+    <span
+      className={cn(
+        'inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium ring-1',
+        className,
+      )}
+    >
+      <Icon className="size-3" aria-hidden />
+      {SOURCE_LABELS[source]}
     </span>
   );
 }

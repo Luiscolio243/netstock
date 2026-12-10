@@ -1,0 +1,61 @@
+# Copia este archivo como config.yaml y llénalo. config.yaml no se sube a git (tiene la API key y contraseñas).
+
+# URL de la API de NetStock, terminada en /api.
+#   Docker en otra PC de la red:  http://192.168.1.50:8088/api
+#   Desarrollo en la misma PC:    http://localhost:3000/api
+api_url: http://localhost:8088/api
+
+# Créala en NetStock > Admin > Agentes. También se puede poner en la variable de entorno NETSTOCK_AGENT_KEY.
+api_key: ''
+
+# Código de la sucursal donde está el banco de pruebas (Admin > Sucursales).
+branch: LMM
+
+# true / false, o la ruta a un certificado CA (ej. ../apps/web/certs/netstock-dev-ca.crt) si la API usa HTTPS local.
+verify_tls: true
+
+# Usuarios/contraseñas que se prueban en orden para leer los equipos por API (8728) o SSH (22).
+credentials:
+  - user: admin
+    password: ''
+  # - user: admin
+  #   password: "ContraseñaDeLasSucursales"
+
+# Solo procesa equipos cuyo board (MNDP) contenga este texto. "" = todos los MikroTik.
+# Déjalo en LHG si en la red del banco hay otros MikroTik (el router de la oficina, por ejemplo).
+model_filter: LHG
+
+# MACs que nunca se deben registrar (ej. el router de la oficina).
+ignore_macs: []
+
+# Si el equipo tiene el discovery apagado, se prueba esta IP (la de fábrica de MikroTik).
+fallback_ips:
+  - 192.168.88.1
+
+# Nombre del adaptador de red de la PC, tal cual sale en Windows. Se usa para agregar una IP temporal
+# cuando el equipo trae una IP de otra red (requiere ejecutar como Administrador).
+interface: Ethernet
+
+# Estado con el que se registra el equipo si se lee bien, y si aparece por MNDP pero no se puede leer.
+# Valores: RECOVERED, DAMAGED, NO_POWER, NEEDS_NETINSTALL, E_WASTE
+status_ok: RECOVERED
+status_unreadable: NEEDS_NETINSTALL
+
+# Intentos de lectura antes de darlo por ilegible (al encender, RouterOS tarda unos segundos en abrir la API).
+read_attempts: 3
+read_retry_seconds: 5
+# Un equipo ilegible se vuelve a intentar leer pasado este tiempo (por si le hicieron Netinstall).
+retry_unreadable_after_seconds: 120
+
+# Cola local: si la API no responde, los reportes se guardan aquí y se reenvían solos.
+queue_file: queue.db
+
+beep: true
+
+# Solo para --excel (modo de transición): también escribe al Excel viejo.
+excel:
+  path: 'Recuperación de equipos de red.xlsx'
+  sheet: LHG
+  first_row: 4
+  status_initial: Reciclaje electronico
+  status_final: Recuperado
