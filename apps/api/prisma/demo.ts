@@ -13,6 +13,12 @@ import { hashPassword } from '../src/auth/password.js';
 const DEVICE_COUNT = 200;
 const DAYS_BACK = 90;
 const AGENT_LABEL = 'agent:Banco de pruebas LMM';
+/** Authors of the demo records (username, display name, branch code). */
+const DEMO_TECHNICIANS = [
+  ['ana.ruiz', 'Ana Ruiz', 'LMM'],
+  ['carlos.felix', 'Carlos Félix', 'LMM'],
+  ['jorge.leyva', 'Jorge Leyva', 'CLN'],
+] as const;
 const DAY_MS = 86_400_000;
 /** Sinaloa is UTC-7 all year (no DST since 2022). */
 const LOCAL_OFFSET_MS = -7 * 3_600_000;
@@ -102,11 +108,8 @@ export async function seedDemo(prisma: PrismaClient): Promise<void> {
 
   // Authors of the demo records. Random passwords: nobody can sign in as them.
   const technicians = [];
-  for (const [user, name, branchId] of [
-    ['ana.ruiz', 'Ana Ruiz', lmm.id],
-    ['carlos.felix', 'Carlos Félix', lmm.id],
-    ['jorge.leyva', 'Jorge Leyva', cln.id],
-  ] as const) {
+  for (const [user, name, code] of DEMO_TECHNICIANS) {
+    const branchId = code === 'CLN' ? cln.id : lmm.id;
     technicians.push(
       await prisma.user.upsert({
         where: { username: user },
@@ -253,4 +256,53 @@ async function keepDemoCurrent(prisma: PrismaClient): Promise<void> {
     prisma.$executeRaw`UPDATE "DeviceEvent" SET "createdAt" = "createdAt" + make_interval(days => ${days}::int)`,
   ]);
   console.log(`✔ Demo data moved ${days} day(s) forward`);
+}
+
+/**
+ * Removes the demo data from a database that is about to hold real records (DEMO_CLEANUP=true):
+ * devices created by the demo technicians or the demo agent label (their history goes with them),
+ * those technicians, the read-only demo account and the Culiacán branch if nothing else uses it.
+ * Real users, devices and the catalog are never touched. Idempotent.
+ */
+export async function removeDemo(prisma: PrismaClient): Promise<void> {
+  const technicians = await prisma.user.findMany({
+    where: {
+      role: 'TECHNICIAN',
+      OR: DEMO_TECHNICIANS.map(([username, name]) => ({ username, name })),
+    },
+    select: { id: true },
+  });
+  const techIds = technicians.map((t) => t.id);
+  const viewerName = (process.env.SEED_DEMO_USERNAME ?? 'demo').trim().toLowerCase();
+
+  const [devices, , users, viewers] = await prisma.$transaction(async (tx) => {
+    const devicesDeleted = await tx.device.deleteMany({
+      where: {
+        OR: [
+          { createdById: { in: techIds } },
+          { createdById: null, events: { some: { type: 'CREATED', actorLabel: AGENT_LABEL } } },
+        ],
+      },
+    });
+    // Events the demo technicians left on devices that are not demo ones (should be none).
+    const eventsDetached = await tx.deviceEvent.updateMany({
+      where: { actorUserId: { in: techIds } },
+      data: { actorUserId: null, actorLabel: 'Usuario demo eliminado' },
+    });
+    const usersDeleted = await tx.user.deleteMany({ where: { id: { in: techIds } } });
+    const viewersDeleted = await tx.user.deleteMany({ where: { username: viewerName, role: 'VIEWER' } });
+    return [devicesDeleted.count, eventsDetached.count, usersDeleted.count, viewersDeleted.count];
+  });
+
+  const cln = await prisma.branch.findUnique({
+    where: { code: 'CLN' },
+    include: { _count: { select: { devices: true, users: true, agentKeys: true } } },
+  });
+  const removeBranch = cln && cln._count.devices + cln._count.users + cln._count.agentKeys === 0;
+  if (removeBranch) await prisma.branch.delete({ where: { id: cln.id } });
+
+  console.log(
+    `✔ Demo cleanup: ${devices} devices, ${users} technicians, ${viewers} read-only account(s)` +
+      (removeBranch ? ', branch CLN removed' : ''),
+  );
 }

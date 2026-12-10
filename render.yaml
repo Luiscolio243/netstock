@@ -31,8 +31,9 @@ services:
       # X-Forwarded-For; the per-username login limit covers that case.
       - key: TRUST_PROXY
         value: '4'
+      # Private deployment with company data: no public API docs.
       - key: SWAGGER_ENABLED
-        value: 'true'
+        value: 'false'
       - key: APP_TIME_ZONE
         value: America/Mazatlan
       # Render's free disk is ephemeral: photos uploaded on the demo are lost on each deploy/restart.
@@ -42,12 +43,12 @@ services:
         value: admin
       - key: SEED_ADMIN_PASSWORD
         sync: false
+      # Private deployment: no demo data. DEMO_CLEANUP removes the sample data the public demo left
+      # behind (idempotent); set it back to 'false' once the cleanup has run.
       - key: DEMO_SEED
+        value: 'false'
+      - key: DEMO_CLEANUP
         value: 'true'
-      - key: SEED_DEMO_USERNAME
-        value: demo
-      - key: SEED_DEMO_PASSWORD
-        sync: false
       - key: VISION_PROVIDER
         value: gemini
       - key: VISION_FALLBACK_PROVIDER

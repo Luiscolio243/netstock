@@ -6,7 +6,7 @@ import { PrismaPg } from '@prisma/adapter-pg';
 import { PrismaClient, type DeviceType } from '../src/generated/prisma/client.js';
 import { hashPassword } from '../src/auth/password.js';
 import { loadEnvFile } from '../src/config/env.js';
-import { seedDemo } from './demo.js';
+import { removeDemo, seedDemo } from './demo.js';
 
 loadEnvFile();
 
@@ -75,8 +75,13 @@ async function main(): Promise<void> {
       required: false,
     });
 
+    const demo = process.env.DEMO_SEED === 'true' || process.argv.includes('--demo');
+    const cleanup = process.env.DEMO_CLEANUP === 'true';
+    if (demo && cleanup) throw new Error('DEMO_SEED and DEMO_CLEANUP cannot both be true');
     // Public demo only: read-only account and sample devices (DEMO_SEED=true or --demo).
-    if (process.env.DEMO_SEED === 'true' || process.argv.includes('--demo')) await seedDemo(prisma);
+    if (demo) await seedDemo(prisma);
+    // Turning a demo database into a real one: drop the sample data (DEMO_CLEANUP=true).
+    if (cleanup) await removeDemo(prisma);
   } finally {
     await prisma.$disconnect();
   }

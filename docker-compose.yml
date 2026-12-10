@@ -65,6 +65,7 @@ services:
       DEMO_SEED: ${DEMO_SEED:-false}
       SEED_DEMO_USERNAME: ${SEED_DEMO_USERNAME:-demo}
       SEED_DEMO_PASSWORD: ${SEED_DEMO_PASSWORD:-}
+      DEMO_CLEANUP: ${DEMO_CLEANUP:-false}
     volumes:
       - uploads:/data/uploads
 
