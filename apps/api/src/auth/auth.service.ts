@@ -101,10 +101,15 @@ export class AuthService {
 
     const refreshToken = randomBytes(48).toString('base64url');
     const refreshExpiresAt = new Date(Date.now() + this.env.REFRESH_TOKEN_TTL_DAYS * 24 * 60 * 60 * 1000);
-    await this.prisma.refreshToken.create({
-      data: { userId: user.id, tokenHash: sha256(refreshToken), expiresAt: refreshExpiresAt },
-    });
+    const lastLoginAt = new Date();
+    await this.prisma.$transaction([
+      this.prisma.refreshToken.create({
+        data: { userId: user.id, tokenHash: sha256(refreshToken), expiresAt: refreshExpiresAt },
+      }),
+      // "Último acceso" in the admin list: a login or a session refresh (every ~15 min of use).
+      this.prisma.user.update({ where: { id: user.id }, data: { lastLoginAt } }),
+    ]);
 
-    return { accessToken, user: toUserDto(user), refreshToken, refreshExpiresAt };
+    return { accessToken, user: toUserDto({ ...user, lastLoginAt }), refreshToken, refreshExpiresAt };
   }
 }

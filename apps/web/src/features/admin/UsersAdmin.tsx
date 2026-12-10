@@ -7,6 +7,7 @@ import { toast } from 'sonner';
 import { Button, Card, Field, Input, Select, Spinner } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
+import { formatDateTime } from '../../lib/format';
 import { useBranches, useUserMutations, useUsers } from '../../lib/queries';
 
 const errorMessage = (err: unknown) => (err instanceof ApiError ? err.message : 'Ocurrió un error');
@@ -105,6 +106,9 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
         </p>
         <p className="text-xs text-slate-400">
           @{user.username} · {ROLE_LABELS[user.role]} · {user.branch?.name ?? 'Sin sucursal'}
+        </p>
+        <p className="text-xs text-slate-500">
+          {user.lastLoginAt ? `Último acceso: ${formatDateTime(user.lastLoginAt)}` : 'Nunca ha entrado'}
         </p>
       </div>
       <div className="flex gap-1">

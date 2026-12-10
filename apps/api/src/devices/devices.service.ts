@@ -7,9 +7,11 @@ import {
 } from '@nestjs/common';
 import { randomUUID } from 'node:crypto';
 import type {
+  CaptureSource,
   CreateDeviceData,
   DeviceDetailDto,
   DeviceDto,
+  DeviceFiltersQuery,
   ListDevicesQuery,
   Paginated,
   UpdateDeviceData,
@@ -34,6 +36,8 @@ export interface Actor {
   branchId: string | null;
   /** When it happened, if not now (agent reports sent later from its offline queue). */
   occurredAt?: Date;
+  /** Where the change came from; recorded on the history event. Defaults to MANUAL on updates. */
+  source?: CaptureSource;
 }
 
 export interface UploadedPhoto {
@@ -91,6 +95,7 @@ export class DevicesService {
               notes: input.notes ?? null,
               actorUserId: actor.userId,
               actorLabel: actor.label ?? null,
+              source: input.source,
               createdAt: actor.occurredAt,
             },
           },
@@ -107,7 +112,7 @@ export class DevicesService {
   }
 
   async findAll(query: ListDevicesQuery): Promise<Paginated<DeviceDto>> {
-    const where = this.buildWhere(query);
+    const where = buildDeviceWhere(query);
     const [total, devices] = await this.prisma.$transaction([
       this.prisma.device.count({ where }),
       this.prisma.device.findMany({
@@ -175,6 +180,7 @@ export class DevicesService {
           notes: input.eventNote ?? null,
           actorUserId: actor.userId,
           actorLabel: actor.label ?? null,
+          source: actor.source ?? 'MANUAL',
           createdAt: actor.occurredAt,
         },
       },
@@ -224,6 +230,7 @@ export class DevicesService {
             changes: { photo: [device.photoKey ? 'anterior' : null, 'nueva'] },
             actorUserId: actor.userId,
             actorLabel: actor.label ?? null,
+            source: actor.source ?? 'MANUAL',
           },
         },
       },
@@ -250,7 +257,33 @@ export class DevicesService {
       }),
       this.findIdentifierWarnings(device),
     ]);
-    return toDeviceDetailDto(device, events, warnings);
+    return toDeviceDetailDto(device, events, warnings, await this.namesForEvents(events));
+  }
+
+  /** Model and branch names for the ids stored in event diffs (changes.modelId / changes.branchId). */
+  private async namesForEvents(events: Array<{ changes: unknown }>): Promise<Map<string, string>> {
+    const modelIds = new Set<string>();
+    const branchIds = new Set<string>();
+    for (const event of events) {
+      const changes = (event.changes ?? {}) as Record<string, unknown[]>;
+      for (const id of changes.modelId ?? []) if (typeof id === 'string') modelIds.add(id);
+      for (const id of changes.branchId ?? []) if (typeof id === 'string') branchIds.add(id);
+    }
+    const names = new Map<string, string>();
+    if (!modelIds.size && !branchIds.size) return names;
+    const [models, branches] = await Promise.all([
+      this.prisma.deviceModel.findMany({
+        where: { id: { in: [...modelIds] } },
+        select: { id: true, name: true, brand: { select: { name: true } } },
+      }),
+      this.prisma.branch.findMany({
+        where: { id: { in: [...branchIds] } },
+        select: { id: true, name: true },
+      }),
+    ]);
+    for (const m of models) names.set(m.id, `${m.brand.name} ${m.name}`);
+    for (const b of branches) names.set(b.id, b.name);
+    return names;
   }
 
   /** A MAC or GPON SN shared with another device usually means a misread label. */
@@ -272,28 +305,6 @@ export class DevicesService {
       }
     }
     return warnings;
-  }
-
-  private buildWhere(query: ListDevicesQuery): Prisma.DeviceWhereInput {
-    const where: Prisma.DeviceWhereInput = {
-      status: query.status,
-      source: query.source,
-      modelId: query.modelId,
-      branchId: query.branchId,
-    };
-    if (query.brandId) where.model = { brandId: query.brandId };
-    if (query.from || query.to) where.createdAt = { gte: query.from, lte: query.to };
-    if (query.q) {
-      const contains = { contains: query.q, mode: 'insensitive' as const };
-      where.OR = [
-        { serial: contains },
-        { mac: contains },
-        { gponSn: contains },
-        { identity: contains },
-        { notes: contains },
-      ];
-    }
-    return where;
   }
 
   /** 409 carries the existing device so the client can show it right away without another request. */
@@ -336,6 +347,37 @@ export class DevicesService {
     if (!fallback) throw new BadRequestException('No hay sucursales configuradas');
     return fallback.id;
   }
+}
+
+/** Prisma filter for the device list and the Excel export. */
+export function buildDeviceWhere(query: DeviceFiltersQuery): Prisma.DeviceWhereInput {
+  const where: Prisma.DeviceWhereInput = {
+    status: query.status,
+    source: query.source,
+    modelId: query.modelId,
+    branchId: query.branchId,
+  };
+  if (query.brandId) where.model = { brandId: query.brandId };
+  if (query.from || query.to) where.createdAt = { gte: query.from, lte: query.to };
+  if (query.q) {
+    const contains = { contains: query.q, mode: 'insensitive' as const };
+    const or: Prisma.DeviceWhereInput[] = [
+      { serial: contains },
+      { mac: contains },
+      { gponSn: contains },
+      { identity: contains },
+      { notes: contains },
+    ];
+    // A MAC typed or scanned without separators (or with dashes) still finds AA:BB:CC:DD:EE:FF.
+    const hex = query.q.replace(/[:.\-\s]/g, '').toUpperCase();
+    if (hex.length >= 4 && hex.length <= 12 && /^[0-9A-F]+$/.test(hex)) {
+      const pattern = hex.match(/.{1,2}/g)!.join(':');
+      const usable = hex.length % 2 === 0 ? pattern : pattern.slice(0, -2); // odd tail: drop half byte
+      if (usable.length >= 5) or.push({ mac: { contains: usable } });
+    }
+    where.OR = or;
+  }
+  return where;
 }
 
 /** Returns { field: [before, after] } for tracked fields present in the input that actually changed. */

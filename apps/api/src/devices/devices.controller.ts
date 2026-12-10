@@ -8,20 +8,24 @@ import {
   Patch,
   Post,
   Query,
+  Res,
   StreamableFile,
   UploadedFile,
   UseInterceptors,
 } from '@nestjs/common';
 import { FileInterceptor } from '@nestjs/platform-express';
-import { ApiBearerAuth, ApiBody, ApiConsumes, ApiTags } from '@nestjs/swagger';
+import type { Response } from 'express';
+import { ApiBearerAuth, ApiBody, ApiConsumes, ApiProduces, ApiTags } from '@nestjs/swagger';
 import {
   createDeviceSchema,
+  deviceFiltersSchema,
   listDevicesQuerySchema,
   lookupDeviceQuerySchema,
   updateDeviceSchema,
   type CreateDeviceData,
   type DeviceDetailDto,
   type DeviceDto,
+  type DeviceFiltersQuery,
   type ListDevicesQuery,
   type Paginated,
   type UpdateDeviceData,
@@ -29,20 +33,45 @@ import {
 import type { AuthUser } from '../auth/auth.types.js';
 import { CurrentUser, Roles } from '../auth/decorators.js';
 import { ApiZodBody, ApiZodQuery, zod } from '../common/zod.js';
+import { DevicesExportService, XLSX_MIME } from './devices-export.js';
 import { DevicesService, type Actor, type UploadedPhoto } from './devices.service.js';
 
-const actorOf = (user: AuthUser): Actor => ({ userId: user.id, branchId: user.branchId });
+const actorOf = (user: AuthUser, source?: Actor['source']): Actor => ({
+  userId: user.id,
+  branchId: user.branchId,
+  source,
+});
 
 @ApiTags('devices')
 @ApiBearerAuth()
 @Controller('devices')
 export class DevicesController {
-  constructor(private readonly devices: DevicesService) {}
+  constructor(
+    private readonly devices: DevicesService,
+    private readonly exporter: DevicesExportService,
+  ) {}
 
   @Get()
   @ApiZodQuery(listDevicesQuerySchema)
   findAll(@Query(zod(listDevicesQuerySchema)) query: ListDevicesQuery): Promise<Paginated<DeviceDto>> {
     return this.devices.findAll(query);
+  }
+
+  /** Same filters as the list (without paging), as an .xlsx file. 413 EXPORT_TOO_LARGE past 50,000 rows. */
+  @Get('export')
+  @ApiZodQuery(deviceFiltersSchema)
+  @ApiProduces(XLSX_MIME)
+  async export(
+    @Query(zod(deviceFiltersSchema)) query: DeviceFiltersQuery,
+    @Res({ passthrough: true }) res: Response,
+  ): Promise<StreamableFile> {
+    const { buffer, filename, count } = await this.exporter.export(query);
+    res.setHeader('X-Export-Count', String(count));
+    return new StreamableFile(buffer, {
+      type: XLSX_MIME,
+      length: buffer.length,
+      disposition: `attachment; filename="${filename}"`,
+    });
   }
 
   /** Called right after a scan: 200 with the device and its history, or 404 if the serial is new. */
@@ -74,7 +103,7 @@ export class DevicesController {
     @Body(zod(updateDeviceSchema)) body: UpdateDeviceData,
     @CurrentUser() user: AuthUser,
   ): Promise<DeviceDetailDto> {
-    return this.devices.update(id, body, actorOf(user));
+    return this.devices.update(id, body, actorOf(user, body.source));
   }
 
   @Roles('ADMIN')

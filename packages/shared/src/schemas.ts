@@ -159,11 +159,15 @@ export type CreateDeviceData = z.output<typeof createDeviceSchema>;
 export const updateDeviceSchema = createDeviceSchema
   .omit({ source: true })
   .partial()
-  .extend({ eventNote: optionalText(500) });
+  .extend({
+    eventNote: optionalText(500),
+    /** Where the change was made; recorded in the history. Only the agent can report AGENT. */
+    source: z.enum(['BARCODE', 'MANUAL', 'AI_VISION']).optional(),
+  });
 export type UpdateDeviceInput = z.input<typeof updateDeviceSchema>;
 export type UpdateDeviceData = z.output<typeof updateDeviceSchema>;
 
-export const listDevicesQuerySchema = z.object({
+export const deviceFiltersSchema = z.object({
   q: z.string().trim().max(64).optional(),
   status: z.enum(DEVICE_STATUSES).optional(),
   source: z.enum(CAPTURE_SOURCES).optional(),
@@ -172,10 +176,26 @@ export const listDevicesQuerySchema = z.object({
   branchId: id.optional(),
   from: z.coerce.date().optional(),
   to: z.coerce.date().optional(),
+});
+/** Filters of the device list, also used by the Excel export. */
+export type DeviceFiltersQuery = z.output<typeof deviceFiltersSchema>;
+
+export const listDevicesQuerySchema = deviceFiltersSchema.extend({
   page: z.coerce.number().int().min(1).default(1),
   pageSize: z.coerce.number().int().min(1).max(100).default(20),
 });
 export type ListDevicesQuery = z.output<typeof listDevicesQuerySchema>;
+
+// ---------- Dashboard ----------
+
+export const statsQuerySchema = z.object({
+  from: z.coerce.date().optional(),
+  to: z.coerce.date().optional(),
+  branchId: id.optional(),
+  /** Bucket size of the registrations-over-time chart. */
+  bucket: z.enum(['day', 'week']).default('day'),
+});
+export type StatsQuery = z.output<typeof statsQuerySchema>;
 
 export const lookupDeviceQuerySchema = z.object({ serial });
 

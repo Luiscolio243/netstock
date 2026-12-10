@@ -2,7 +2,7 @@ import { ConflictException, NotFoundException, UnsupportedMediaTypeException } f
 import { beforeEach, describe, expect, it, vi } from 'vitest';
 import type { PrismaService } from '../prisma/prisma.service.js';
 import type { StorageService } from '../storage/storage.service.js';
-import { DevicesService, diffTracked, type Actor } from './devices.service.js';
+import { buildDeviceWhere, DevicesService, diffTracked, type Actor } from './devices.service.js';
 
 const actor: Actor = { userId: 'user-1', branchId: 'branch-1' };
 
@@ -38,9 +38,10 @@ function makePrisma() {
     },
     deviceModel: {
       findUnique: vi.fn().mockResolvedValue({ active: true, brand: { active: true } }),
+      findMany: vi.fn().mockResolvedValue([]),
     },
     deviceEvent: { findMany: vi.fn().mockResolvedValue([]) },
-    branch: { findUnique: vi.fn(), findFirst: vi.fn() },
+    branch: { findUnique: vi.fn(), findFirst: vi.fn(), findMany: vi.fn().mockResolvedValue([]) },
     $transaction: vi.fn(),
   };
 }
@@ -137,6 +138,40 @@ describe('DevicesService', () => {
         fromStatus: 'DAMAGED',
         toStatus: 'RECOVERED',
         notes: 'Netinstall OK',
+        source: 'MANUAL',
+      });
+    });
+
+    it('records where the change came from (scanner)', async () => {
+      prisma.device.findUnique.mockResolvedValueOnce(baseDevice).mockResolvedValueOnce(baseDevice);
+
+      await service.update('dev-1', { status: 'RECOVERED' }, { ...actor, source: 'BARCODE' });
+
+      expect(prisma.device.update.mock.calls[0][0].data.events.create.source).toBe('BARCODE');
+    });
+
+    it('shows model names instead of ids in the history', async () => {
+      prisma.device.findUnique.mockResolvedValue(baseDevice);
+      prisma.deviceEvent.findMany.mockResolvedValueOnce([
+        {
+          id: 'e1',
+          type: 'UPDATED',
+          changes: { modelId: ['model-1', 'model-2'] },
+          source: 'MANUAL',
+          actor: null,
+          createdAt: new Date(),
+        },
+      ]);
+      prisma.deviceModel.findMany.mockResolvedValueOnce([
+        { id: 'model-1', name: 'LHG 5', brand: { name: 'MikroTik' } },
+        { id: 'model-2', name: 'RB951Ui-2HnD', brand: { name: 'MikroTik' } },
+      ]);
+
+      const detail = await service.findOne('dev-1');
+
+      expect(detail.events[0]?.names).toEqual({
+        'model-1': 'MikroTik LHG 5',
+        'model-2': 'MikroTik RB951Ui-2HnD',
       });
     });
 
@@ -231,5 +266,22 @@ describe('diffTracked', () => {
     expect(diffTracked(current, { extraIds: { 'Device ID': '123' } })).toEqual({
       extraIds: [null, { 'Device ID': '123' }],
     });
+  });
+});
+
+describe('buildDeviceWhere', () => {
+  const macFilter = (q: string) =>
+    // The extra filter is the case-sensitive one (the plain text search uses mode: insensitive).
+    (buildDeviceWhere({ q }).OR ?? []).find((c) => 'mac' in c && !JSON.stringify(c).includes('mode'));
+
+  it('finds a MAC typed without separators or with dashes', () => {
+    expect(macFilter('488f5a010203')).toEqual({ mac: { contains: '48:8F:5A:01:02:03' } });
+    expect(macFilter('48-8F-5A')).toEqual({ mac: { contains: '48:8F:5A' } });
+    expect(macFilter('488F5')).toEqual({ mac: { contains: '48:8F' } });
+  });
+
+  it('does not turn serials into MAC searches', () => {
+    expect(macFilter('HD208A1B2C3')).toBeUndefined();
+    expect(macFilter('12')).toBeUndefined();
   });
 });

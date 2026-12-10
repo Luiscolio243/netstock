@@ -38,6 +38,7 @@ export class AgentService {
     const actor: Actor = {
       userId: null,
       label: `agent:${agent.name}`,
+      source: 'AGENT',
       branchId,
       occurredAt: input.detectedAt,
     };

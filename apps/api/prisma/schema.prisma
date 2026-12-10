@@ -63,6 +63,7 @@ model User {
   passwordHash   String
   role           Role            @default(TECHNICIAN)
   active         Boolean         @default(true)
+  lastLoginAt    DateTime?
   branchId       String?
   branch         Branch?         @relation(fields: [branchId], references: [id])
   devices        Device[]        @relation("DeviceCreatedBy")
@@ -161,11 +162,14 @@ model DeviceEvent {
   notes       String?
   actorUserId String?
   actor       User?         @relation(fields: [actorUserId], references: [id])
-  /// Non-user actors, e.g. "agent:LMM" (phase 3).
+  /// Non-user actors, e.g. "agent:Banco LMM".
   actorLabel  String?
+  /// Where the change came from: web form, scanner, AI label reading or the MikroTik agent.
+  source      CaptureSource @default(MANUAL)
   createdAt   DateTime      @default(now())
 
   @@index([deviceId, createdAt])
+  @@index([createdAt])
 }
 
 /// One row per call to an AI vision provider (each fallback attempt is its own row).

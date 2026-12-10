@@ -1,22 +1,34 @@
 import { ROLE_LABELS } from '@netstock/shared';
-import { List, LogOut, ScanLine, Settings } from 'lucide-react';
-import { NavLink, Outlet, ScrollRestoration } from 'react-router';
+import { LayoutDashboard, List, LogOut, ScanLine, Settings } from 'lucide-react';
+import { NavLink, Outlet, ScrollRestoration, useLocation } from 'react-router';
 import { useAuth } from '../lib/auth';
 import { cn } from '../lib/format';
 
 export function Layout() {
   const { user, isAdmin, logout } = useAuth();
+  // The dashboard is meant for a PC screen: it gets the full width, the rest stays phone-sized.
+  const wide = useLocation().pathname.startsWith('/dashboard');
 
   const nav = [
     { to: '/', label: 'Escanear', icon: ScanLine, end: true },
     { to: '/devices', label: 'Equipos', icon: List, end: false },
-    ...(isAdmin ? [{ to: '/admin', label: 'Admin', icon: Settings, end: false }] : []),
+    ...(isAdmin
+      ? [
+          { to: '/dashboard', label: 'Panel', icon: LayoutDashboard, end: false },
+          { to: '/admin', label: 'Admin', icon: Settings, end: false },
+        ]
+      : []),
   ];
 
   return (
     <div className="flex min-h-dvh flex-col">
       <header className="pt-safe sticky top-0 z-20 border-b border-slate-800 bg-slate-950/90 backdrop-blur">
-        <div className="mx-auto flex h-14 max-w-3xl items-center justify-between px-4">
+        <div
+          className={cn(
+            'mx-auto flex h-14 items-center justify-between px-4',
+            wide ? 'max-w-6xl' : 'max-w-3xl',
+          )}
+        >
           <NavLink to="/" className="flex items-center gap-2 font-bold tracking-tight">
             <img src="/favicon.svg" alt="" className="size-7" /> NetStock
           </NavLink>
@@ -56,7 +68,7 @@ export function Layout() {
       </header>
 
       <ScrollRestoration />
-      <main className="mx-auto w-full max-w-3xl flex-1 px-4 pt-4 pb-24 sm:pb-8">
+      <main className={cn('mx-auto w-full flex-1 px-4 pt-4 pb-24 sm:pb-8', wide ? 'max-w-6xl' : 'max-w-3xl')}>
         <Outlet />
       </main>
 

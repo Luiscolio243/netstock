@@ -1,4 +1,4 @@
-import type { ReactNode } from 'react';
+import { lazy, Suspense, type ReactNode } from 'react';
 import { createBrowserRouter, Navigate, RouterProvider, useLocation } from 'react-router';
 import { Layout } from './components/Layout';
 import { Spinner } from './components/ui';
@@ -10,6 +10,11 @@ import { EditDevicePage } from './features/devices/EditDevicePage';
 import { NewDevicePage } from './features/devices/NewDevicePage';
 import { ScanPage } from './features/scan/ScanPage';
 import { useAuth } from './lib/auth';
+
+// Recharts is only needed by admins on the dashboard: keep it out of the technicians' bundle.
+const DashboardPage = lazy(() =>
+  import('./features/dashboard/DashboardPage').then((m) => ({ default: m.DashboardPage })),
+);
 
 function RequireAuth({ children, admin = false }: { children: ReactNode; admin?: boolean }) {
   const { user, loading, isAdmin } = useAuth();
@@ -34,6 +39,16 @@ const router = createBrowserRouter([
       { path: 'devices/new', element: <NewDevicePage /> },
       { path: 'devices/:id', element: <DeviceDetailPage /> },
       { path: 'devices/:id/edit', element: <EditDevicePage /> },
+      {
+        path: 'dashboard',
+        element: (
+          <RequireAuth admin>
+            <Suspense fallback={<Spinner />}>
+              <DashboardPage />
+            </Suspense>
+          </RequireAuth>
+        ),
+      },
       {
         path: 'admin',
         element: (

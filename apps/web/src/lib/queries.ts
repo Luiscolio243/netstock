@@ -15,6 +15,7 @@ import type {
   DeviceModelDto,
   DeviceStatus,
   Paginated,
+  StatsResponse,
   UpdateBranchInput,
   UpdateBrandInput,
   UpdateDeviceInput,
@@ -25,7 +26,7 @@ import type {
   VisionStatusResponse,
 } from '@netstock/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { api } from './api';
+import { api, apiDownload } from './api';
 
 export const keys = {
   brands: (all = false) => ['catalog', 'brands', all] as const,
@@ -34,7 +35,16 @@ export const keys = {
   agentKeys: ['agent-keys'] as const,
   devices: (filters: DeviceFilters) => ['devices', 'list', filters] as const,
   device: (id: string) => ['devices', 'detail', id] as const,
+  stats: (filters: StatsFilters) => ['stats', filters] as const,
 };
+
+export interface StatsFilters {
+  /** Calendar days (YYYY-MM-DD). */
+  from?: string;
+  to?: string;
+  branchId?: string;
+  bucket: 'day' | 'week';
+}
 
 export interface DeviceFilters {
   q?: string;
@@ -148,18 +158,35 @@ export function useUserMutations() {
 
 // ---------- Devices ----------
 
+/** Same query string for the list and the Excel export, so the file matches what is on screen. */
+const deviceQuery = ({ page: _page, ...filters }: DeviceFilters) => ({
+  ...filters,
+  from: dayStart(filters.from),
+  to: dayEnd(filters.to),
+});
+
 export const useDevices = (filters: DeviceFilters) =>
   useQuery({
     queryKey: keys.devices(filters),
     queryFn: () =>
       api<Paginated<DeviceDto>>('/devices', {
-        query: {
-          ...filters,
-          from: dayStart(filters.from),
-          to: dayEnd(filters.to),
-          page: filters.page ?? 1,
-          pageSize: 20,
-        },
+        query: { ...deviceQuery(filters), page: filters.page ?? 1, pageSize: 20 },
+      }),
+    placeholderData: keepPreviousData,
+  });
+
+/** Downloads the .xlsx of every device matching the filters; resolves with how many rows it has. */
+export async function exportDevices(filters: DeviceFilters): Promise<number> {
+  const headers = await apiDownload('/devices/export', deviceQuery(filters));
+  return Number(headers.get('X-Export-Count') ?? 0);
+}
+
+export const useStats = (filters: StatsFilters) =>
+  useQuery({
+    queryKey: keys.stats(filters),
+    queryFn: () =>
+      api<StatsResponse>('/stats', {
+        query: { ...filters, from: dayStart(filters.from), to: dayEnd(filters.to) },
       }),
     placeholderData: keepPreviousData,
   });
@@ -192,6 +219,7 @@ export function useDeviceMutations() {
   const qc = useQueryClient();
   const onSaved = (device: DeviceDetailDto) => {
     qc.setQueryData(keys.device(device.id), device);
+    void qc.invalidateQueries({ queryKey: ['stats'] });
     return qc.invalidateQueries({ queryKey: ['devices', 'list'] });
   };
   return {

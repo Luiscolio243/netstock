@@ -48,7 +48,7 @@ export function ScanPage() {
       toast.info(`El serial ${existing.serial} ya está registrado`, {
         description: 'Mostrando su historial',
       });
-      navigate(`/devices/${existing.id}`, { state: { fromScan: true } });
+      navigate(`/devices/${existing.id}`, { state: { fromScan: true, source: prefill.source } });
     } catch (err) {
       if (err instanceof ApiError && err.status === 404) {
         navigate('/devices/new', { state: { prefill } });

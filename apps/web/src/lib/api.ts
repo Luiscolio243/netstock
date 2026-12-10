@@ -120,6 +120,25 @@ export async function api<T>(path: string, opts: RequestOptions = {}): Promise<T
   return (await res.json()) as T;
 }
 
+/**
+ * Downloads a protected file (e.g. the Excel export) with the session token and saves it.
+ * Returns the response headers so callers can read extras such as X-Export-Count.
+ */
+export async function apiDownload(path: string, query?: Query): Promise<Headers> {
+  const res = await send(path, { query });
+  const disposition = res.headers.get('Content-Disposition') ?? '';
+  const filename = /filename="?([^";]+)"?/.exec(disposition)?.[1] ?? 'descarga';
+  const url = URL.createObjectURL(await res.blob());
+  const link = document.createElement('a');
+  link.href = url;
+  link.download = filename;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(url), 10_000);
+  return res.headers;
+}
+
 /** Fetches a protected binary (e.g. a device photo) and returns an object URL for <img src>. */
 export async function apiBlobUrl(path: string): Promise<string> {
   const res = await send(path);

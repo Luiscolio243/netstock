@@ -23,6 +23,19 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
   UPLOADS_DIR: z.string().default('./uploads'),
   MAX_UPLOAD_MB: z.coerce.number().positive().max(20).default(5),
+  /** Wall-clock zone for dashboard days/weeks and Excel dates. Los Mochis = America/Mazatlan (UTC-7). */
+  APP_TIME_ZONE: z
+    .string()
+    .trim()
+    .default('America/Mazatlan')
+    .refine((tz) => {
+      try {
+        new Intl.DateTimeFormat('en-US', { timeZone: tz });
+        return true;
+      } catch {
+        return false;
+      }
+    }, 'APP_TIME_ZONE must be an IANA time zone, e.g. America/Mazatlan'),
 
   // AI vision fallback (phase 2). Keys are optional: without them the feature is just disabled.
   VISION_PROVIDER: z.enum(VISION_PROVIDERS).default('gemini'),

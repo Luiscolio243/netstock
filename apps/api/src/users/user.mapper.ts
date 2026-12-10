@@ -13,6 +13,7 @@ export function toUserDto(user: User & { branch?: Branch | null }): UserDto {
     branch: user.branch
       ? { id: user.branch.id, name: user.branch.name, code: user.branch.code, active: user.branch.active }
       : null,
+    lastLoginAt: user.lastLoginAt?.toISOString() ?? null,
     createdAt: user.createdAt.toISOString(),
   };
 }

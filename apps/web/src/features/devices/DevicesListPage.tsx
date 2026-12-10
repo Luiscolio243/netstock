@@ -1,14 +1,26 @@
 import {
   CAPTURE_SOURCES,
   DEVICE_STATUSES,
+  normalizeMac,
+  normalizeSerial,
   SOURCE_LABELS,
   STATUS_LABELS,
   type CaptureSource,
   type DeviceStatus,
 } from '@netstock/shared';
-import { ChevronLeft, ChevronRight, PackageSearch, Plus, Search } from 'lucide-react';
+import {
+  ChevronLeft,
+  ChevronRight,
+  FileSpreadsheet,
+  PackageSearch,
+  Plus,
+  ScanBarcode,
+  Search,
+  X,
+} from 'lucide-react';
 import { useEffect, useState } from 'react';
-import { Link, useSearchParams } from 'react-router';
+import { Link, useNavigate, useSearchParams } from 'react-router';
+import { toast } from 'sonner';
 import {
   Button,
   EmptyState,
@@ -19,8 +31,10 @@ import {
   Spinner,
   StatusBadge,
 } from '../../components/ui';
+import { ApiError } from '../../lib/api';
 import { formatDate } from '../../lib/format';
-import { useBranches, useBrands, useDevices } from '../../lib/queries';
+import { exportDevices, lookupDevice, useBranches, useBrands, useDevices } from '../../lib/queries';
+import { BarcodeScanner } from '../scan/BarcodeScanner';
 
 export function DevicesListPage() {
   const [params, setParams] = useSearchParams();
@@ -34,7 +48,11 @@ export function DevicesListPage() {
     to: params.get('to') ?? '',
     page: Number(params.get('page') ?? 1),
   };
+  const navigate = useNavigate();
   const [search, setSearch] = useState(filters.q);
+  const [scanning, setScanning] = useState(false);
+  const [lookingUp, setLookingUp] = useState(false);
+  const [exporting, setExporting] = useState(false);
   const { data: brands } = useBrands();
   const { data: branches } = useBranches();
   const { data, isLoading, isFetching } = useDevices(filters);
@@ -57,36 +75,105 @@ export function DevicesListPage() {
 
   const totalPages = data ? Math.max(1, Math.ceil(data.total / data.pageSize)) : 1;
 
+  /** A scanned serial opens its record; anything else (a MAC, a GPON SN) becomes the search text. */
+  const onScan = async (code: string) => {
+    setLookingUp(true);
+    try {
+      const serial = normalizeSerial(code);
+      if (serial.length >= 3) {
+        try {
+          const device = await lookupDevice(serial);
+          navigate(`/devices/${device.id}`);
+          return;
+        } catch (err) {
+          if (!(err instanceof ApiError && err.status === 404)) throw err;
+        }
+      }
+      const text = normalizeMac(code) ?? code.trim();
+      setSearch(text);
+      setFilter('q', text);
+      setScanning(false);
+      toast.info(`Buscando "${text}"`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'No se pudo buscar el código');
+    } finally {
+      setLookingUp(false);
+    }
+  };
+
+  const onExport = async () => {
+    setExporting(true);
+    try {
+      const count = await exportDevices(filters);
+      toast.success(`Excel descargado (${count} equipos)`);
+    } catch (err) {
+      toast.error(err instanceof ApiError ? err.message : 'No se pudo exportar');
+    } finally {
+      setExporting(false);
+    }
+  };
+
   return (
     <div>
       <PageHeader
         title="Equipos"
-        subtitle={data ? `${data.total} registrados` : undefined}
+        subtitle={data ? `${data.total} ${data.total === 1 ? 'registrado' : 'registrados'}` : undefined}
         action={
-          <Link
-            to="/devices/new"
-            className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-brand-400"
-          >
-            <Plus className="size-4" aria-hidden /> Nuevo
-          </Link>
+          <div className="flex gap-2">
+            <Button
+              variant="secondary"
+              className="min-h-9 px-3 py-2 text-sm"
+              onClick={() => void onExport()}
+              loading={exporting}
+              disabled={!data?.total}
+              title="Descargar en Excel los equipos con los filtros actuales"
+            >
+              {!exporting && <FileSpreadsheet className="size-4" aria-hidden />} Exportar
+            </Button>
+            <Link
+              to="/devices/new"
+              className="inline-flex items-center gap-1.5 rounded-xl bg-brand-500 px-3 py-2 text-sm font-semibold text-slate-950 hover:bg-brand-400"
+            >
+              <Plus className="size-4" aria-hidden /> Nuevo
+            </Link>
+          </div>
         }
       />
 
       <div className="mb-4 space-y-2">
-        <div className="relative">
-          <Search
-            className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
-            aria-hidden
-          />
-          <Input
-            type="search"
-            aria-label="Buscar"
-            placeholder="Buscar por serial, MAC, GPON SN, identity o notas"
-            className="pl-9"
-            value={search}
-            onChange={(e) => setSearch(e.target.value)}
-          />
+        <div className="flex gap-2">
+          <div className="relative flex-1">
+            <Search
+              className="pointer-events-none absolute top-1/2 left-3 size-4 -translate-y-1/2 text-slate-500"
+              aria-hidden
+            />
+            <Input
+              type="search"
+              aria-label="Buscar"
+              placeholder="Buscar por serial, MAC, GPON SN, identity o notas"
+              className="pl-9"
+              value={search}
+              onChange={(e) => setSearch(e.target.value)}
+            />
+          </div>
+          <Button
+            variant={scanning ? 'primary' : 'secondary'}
+            className="px-3"
+            onClick={() => setScanning((s) => !s)}
+            aria-label={scanning ? 'Cerrar escáner' : 'Buscar escaneando un código'}
+            title={scanning ? 'Cerrar escáner' : 'Buscar escaneando un código'}
+          >
+            {scanning ? <X className="size-5" aria-hidden /> : <ScanBarcode className="size-5" aria-hidden />}
+          </Button>
         </div>
+        {scanning && (
+          <div className="space-y-2">
+            <BarcodeScanner onCode={(code) => void onScan(code)} paused={lookingUp} />
+            <p className="text-center text-xs text-slate-400">
+              {lookingUp ? 'Buscando…' : 'Apunta al serial o a la MAC: si el serial existe se abre su ficha.'}
+            </p>
+          </div>
+        )}
         <div className="grid grid-cols-2 gap-2">
           <Select
             aria-label="Filtrar por estado"

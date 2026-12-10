@@ -10,6 +10,7 @@ export interface UserDto {
   active: boolean;
   branchId: string | null;
   branch?: BranchDto | null;
+  lastLoginAt: string | null;
   createdAt: string;
 }
 
@@ -46,6 +47,10 @@ export interface DeviceEventDto {
   notes: string | null;
   actorLabel: string | null;
   actor: { id: string; name: string; username: string } | null;
+  /** Where the change came from (web form, scanner, AI or agent). */
+  source: CaptureSource;
+  /** Names for the ids in changes.modelId / changes.branchId, so the timeline can show them. */
+  names?: Record<string, string>;
   createdAt: string;
 }
 
@@ -118,4 +123,44 @@ export interface AgentReportResponse {
   /** The model was not in the catalog and was added automatically under MikroTik. */
   modelCreated: boolean;
   device: DeviceDto;
+}
+
+// ---------- Dashboard ----------
+
+export interface StatsCount {
+  /** Enum value or record id; null for "no value". */
+  key: string | null;
+  label: string;
+  count: number;
+}
+
+export interface BrandRecovery {
+  brandId: string;
+  brand: string;
+  total: number;
+  recovered: number;
+  /** 0-1; recovered / total. */
+  rate: number;
+}
+
+export interface StatsResponse {
+  totals: {
+    total: number;
+    recovered: number;
+    damaged: number;
+    needsNetinstall: number;
+    /** Registered since the 1st of the current month (local time), within the branch filter. */
+    thisMonth: number;
+  };
+  byStatus: StatsCount[];
+  byBrand: StatsCount[];
+  /** Top 10 models; label is "Brand Model". */
+  byModel: StatsCount[];
+  byBranch: StatsCount[];
+  /** One entry per day or week in the range (zero-filled); date is YYYY-MM-DD of the bucket start. */
+  timeline: Array<{ date: string; count: number }>;
+  recoveryByBrand: BrandRecovery[];
+  bucket: 'day' | 'week';
+  /** Time zone the day/week buckets and "this month" are computed in. */
+  timeZone: string;
 }

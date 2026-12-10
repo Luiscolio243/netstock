@@ -32,6 +32,11 @@ el sistema guarda el historial. Proyecto de portafolio (Full Stack Jr / Backend 
 | API keys de agente | `nsk_` + 256 bits aleatorios, se guarda **SHA-256** (no argon2), `X-Agent-Key` | Key de alta entropía: argon2 solo frenaría cada envío del agente          |
 | Equipo sin serial  | Serial provisional `SIN-SN-<MAC>`; el agente lo reemplaza al leer el real      | Serial sigue obligatorio y único; no hay que tocar la UI                  |
 | Cola del agente    | SQLite (stdlib) _write-ahead_: se guarda antes de enviar                       | Nada se pierde si se cae la API o se cierra el agente                     |
+| Historial          | Se conserva `DeviceEvent` (no `EquipmentHistory`) + columna `source`           | Renombrar no aportaba; el origen distingue web, escáner, IA y agente      |
+| Estadísticas       | Agregadas en PostgreSQL (`groupBy` + `date_trunc`), un solo `GET /api/stats`   | El cliente nunca descarga los equipos para graficar                       |
+| Zona horaria       | `APP_TIME_ZONE` (America/Mazatlan) para días, semanas, "este mes" y el Excel   | Un registro de las 6 p. m. no debe caer en el día siguiente (UTC)         |
+| Excel              | **exceljs** en el backend, mismos filtros que la lista, máx. 50 000 filas      | Encabezados, filtro y anchos reales; no depende del navegador             |
+| Gráficas           | **Recharts**, Panel cargado con `lazy()`                                       | Los técnicos en el celular no descargan Recharts                          |
 | Puertos locales    | PostgreSQL **5433**, web Docker **8088**, web dev 5173, API 3000               | La PC del usuario ya usa 5432 (PostgreSQL nativo) y 8080                  |
 
 ## Estructura
@@ -44,10 +49,12 @@ apps/api         NestJS 12 + Prisma 7 + PostgreSQL 17 (Swagger en /api/docs)
   src/catalog    marcas y modelos (alias y patrón de serial para futuras marcas)
   src/vision     lectura de etiquetas con IA: proveedores, fallback, límite por usuario, log
   src/agent      API keys del agente (admin) y POST /agent/devices (upsert con historial)
+  src/stats      GET /stats para el Panel (solo ADMIN)
   src/branches   sucursales · src/users (solo ADMIN) · src/storage (disco local)
 apps/web         React 19 + Vite 8 + Tailwind 4 + TanStack Query, PWA (vite-plugin-pwa)
   src/features/scan     escáner continuo + asignación de códigos a S/N / MAC / GPON SN + "Leer con IA"
-  src/features/devices  lista con filtros, alta, detalle con historial, edición
+  src/features/devices  lista con filtros, exportar a Excel, buscar escaneando, alta, detalle con historial
+  src/features/dashboard  Panel (solo ADMIN): tarjetas y gráficas con Recharts
   src/features/admin    usuarios, catálogo, sucursales, API keys del agente
 packages/shared  enums, etiquetas en español, schemas zod, helpers de identificadores
 scripts/         dev-certs.ps1 (HTTPS local con mkcert)
@@ -138,7 +145,27 @@ winget, abrir una terminal nueva.
   identity en el detalle, pestaña Admin → Agentes (crear/copiar una vez/revocar).
 - **Tests:** shared 29, api 48, web 7, agente 44 (pytest).
 
+### ✅ Fase 4 — Panel, historial y exportación (terminada)
+
+- **Historial:** `DeviceEvent` ganó `source` (BARCODE, MANUAL, AI_VISION, AGENT; la migración rellena los
+  eventos viejos). El cliente manda `source` al actualizar (el detalle abierto desde el escáner registra BARCODE o
+  AI_VISION). La línea de tiempo muestra insignia de origen, icono de agente y nombres de modelo y sucursal en vez
+  de ids (`names` en el evento).
+- **Panel (`/dashboard`, solo ADMIN, ancho de PC):** `GET /api/stats?from&to&branchId&bucket=day|week`.
+  - Tarjetas: total, recuperados, dañados, requieren Netinstall, registrados este mes. "Este mes" respeta la
+    sucursal pero no el rango de fechas.
+  - Gráficas: estado (colores de estado), marca, top 10 modelos, sucursal, registros por día o semana (relleno con
+    ceros; mínimo 30 días o 12 semanas si no hay fecha inicial; máximo 400 puntos) y tasa de recuperación por marca.
+  - Filtros en la URL (rangos rápidos, fechas, sucursal, día/semana). Cada tarjeta alterna gráfica/tabla.
+- **Excel:** `GET /api/devices/export` con los filtros de la lista (sin paginar), columnas Fecha, Sucursal, Marca,
+  Modelo, Serial, MAC, Estado, Origen, Técnico, Notas. Técnico = quien lo registró o `Agente: <key>`. Fecha en
+  hora local. Encabezado en negritas, autofiltro, fila fija y anchos ajustados. Más de 50 000 → 413
+  `EXPORT_TOO_LARGE`. El conteo va en `X-Export-Count`.
+- **Búsqueda:** botón de cámara en la lista; un serial registrado abre su ficha, cualquier otro código se busca.
+  La búsqueda encuentra la MAC escrita sin separadores o con guiones.
+- **Usuarios:** `lastLoginAt` (se actualiza al iniciar sesión y al renovarla) como "Último acceso" en Admin.
+- **Tests:** shared 29, api 66, web 7, agente 44 (pytest).
+
 ### ⏳ Pendiente
 
-- **Fase 4:** dashboard, historial y exportación a Excel (Fecha, Sucursal, Marca, Modelo, Serial, MAC, Estado, Notas).
 - **Fase 5:** tests e2e, GitHub Actions (lint + tests), README con diagrama Mermaid y capturas, deploy.

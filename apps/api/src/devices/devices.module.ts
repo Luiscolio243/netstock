@@ -1,6 +1,7 @@
 import { Module } from '@nestjs/common';
 import { MulterModule } from '@nestjs/platform-express';
 import { ENV, type Env } from '../config/env.js';
+import { DevicesExportService } from './devices-export.js';
 import { DevicesController } from './devices.controller.js';
 import { DevicesService } from './devices.service.js';
 
@@ -13,7 +14,7 @@ import { DevicesService } from './devices.service.js';
     }),
   ],
   controllers: [DevicesController],
-  providers: [DevicesService],
+  providers: [DevicesService, DevicesExportService],
   exports: [DevicesService],
 })
 export class DevicesModule {}

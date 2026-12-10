@@ -33,7 +33,11 @@ function Row({ label, children }: { label: string; children: ReactNode }) {
 export function DeviceDetailPage() {
   const { id } = useParams();
   const navigate = useNavigate();
-  const fromScan = (useLocation().state as { fromScan?: boolean } | null)?.fromScan;
+  const navState = useLocation().state as {
+    fromScan?: boolean;
+    source?: 'BARCODE' | 'MANUAL' | 'AI_VISION';
+  } | null;
+  const fromScan = navState?.fromScan;
   const { isAdmin } = useAuth();
   const { data: device, isLoading, error } = useDevice(id);
   const { update, remove } = useDeviceMutations();
@@ -49,7 +53,13 @@ export function DeviceDetailPage() {
 
   const save = async (nextStatus?: DeviceStatus) => {
     try {
-      await update.mutateAsync({ id: device.id, status: nextStatus, eventNote: note || null });
+      await update.mutateAsync({
+        id: device.id,
+        status: nextStatus,
+        eventNote: note || null,
+        // Opened from the scanner (or the AI reader): the history records how the device was checked.
+        source: navState?.source ?? 'MANUAL',
+      });
       toast.success(
         nextStatus && nextStatus !== device.status ? 'Estado actualizado' : 'Revisión registrada',
       );
