@@ -5,19 +5,23 @@ import { ApiError } from '../../lib/api';
 import { compressImage } from '../../lib/image';
 import { useDeviceMutations } from '../../lib/queries';
 import type { DevicePrefill } from '../scan/assign';
+import { getLabelPhoto } from '../scan/labelPhoto';
 import { DeviceForm, type DeviceFormValues } from './DeviceForm';
 
 export function NewDevicePage() {
   const navigate = useNavigate();
   const prefill = (useLocation().state as { prefill?: DevicePrefill } | null)?.prefill;
   const { create, uploadPhoto } = useDeviceMutations();
+  const labelPhoto = getLabelPhoto(prefill?.labelPhotoId);
 
   const onSubmit = async ({ photo, ...data }: DeviceFormValues) => {
     try {
       const device = await create.mutateAsync(data);
       if (photo) {
         try {
-          await uploadPhoto.mutateAsync({ id: device.id, photo: await compressImage(photo) });
+          // The label photo was already compressed before the AI read.
+          const upload = photo === labelPhoto ? photo : await compressImage(photo);
+          await uploadPhoto.mutateAsync({ id: device.id, photo: upload });
         } catch {
           toast.warning('Equipo guardado, pero la foto no se pudo subir. Puedes intentarlo desde su ficha.');
         }
@@ -41,7 +45,9 @@ export function NewDevicePage() {
         subtitle={
           prefill?.source === 'BARCODE'
             ? 'Datos leídos de la etiqueta: revísalos antes de guardar'
-            : undefined
+            : prefill?.source === 'AI_VISION'
+              ? 'Datos leídos con IA de la foto: revísalos contra la etiqueta antes de guardar'
+              : undefined
         }
       />
       <DeviceForm
@@ -50,8 +56,13 @@ export function NewDevicePage() {
           mac: prefill?.mac ?? '',
           gponSn: prefill?.gponSn ?? '',
           extraIds: prefill?.extraIds,
+          modelId: prefill?.modelId,
           source: prefill?.source ?? 'MANUAL',
         }}
+        initialBrandId={prefill?.brandId}
+        review={prefill?.lowConfidence}
+        aiRead={prefill?.aiRead}
+        labelPhoto={labelPhoto}
         submitLabel="Guardar equipo"
         onSubmit={onSubmit}
       />

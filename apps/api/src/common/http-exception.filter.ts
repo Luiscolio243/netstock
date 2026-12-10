@@ -26,6 +26,10 @@ export class AllExceptionsFilter implements ExceptionFilter {
           ? { statusCode: status, message: response }
           : { statusCode: status, ...(response as Record<string, unknown>) };
       if (Array.isArray(body.message)) body.message = body.message.join(', ');
+      // Multer's size limit answers in English; the UI shows this message as is.
+      if (status === HttpStatus.PAYLOAD_TOO_LARGE) {
+        body.message = 'El archivo es demasiado grande';
+      }
       return { status, body };
     }
 

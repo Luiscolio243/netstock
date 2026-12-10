@@ -15,6 +15,7 @@ import type {
   UpdateDeviceData,
 } from '@netstock/shared';
 import { Prisma, type EventType } from '../generated/prisma/client.js';
+import { IMAGE_TYPES, looksLikeImage } from '../common/image.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { StorageService, type StoredObject } from '../storage/storage.service.js';
 import {
@@ -41,8 +42,6 @@ export interface UploadedPhoto {
 /** Fields whose changes are written to the event history. */
 const TRACKED_FIELDS = ['serial', 'mac', 'gponSn', 'extraIds', 'modelId', 'notes', 'branchId'] as const;
 type TrackedField = (typeof TRACKED_FIELDS)[number];
-
-const PHOTO_TYPES: Record<string, string> = { 'image/jpeg': 'jpg', 'image/png': 'png', 'image/webp': 'webp' };
 
 @Injectable()
 export class DevicesService {
@@ -189,7 +188,7 @@ export class DevicesService {
 
   async setPhoto(id: string, file: UploadedPhoto | undefined, actor: Actor): Promise<DeviceDetailDto> {
     if (!file) throw new BadRequestException('Falta la foto (campo "photo")');
-    const ext = PHOTO_TYPES[file.mimetype];
+    const ext = IMAGE_TYPES[file.mimetype];
     if (!ext || !looksLikeImage(file.buffer)) {
       throw new UnsupportedMediaTypeException('Formato no soportado: usa JPG, PNG o WebP');
     }
@@ -328,13 +327,4 @@ export function diffTracked(
     if (JSON.stringify(before) !== JSON.stringify(next ?? null)) changes[field] = [before, next ?? null];
   }
   return changes;
-}
-
-/** Checks magic bytes so a renamed non-image file is rejected even if the client lies about its type. */
-function looksLikeImage(buf: Buffer): boolean {
-  if (buf.length < 12) return false;
-  const jpeg = buf[0] === 0xff && buf[1] === 0xd8 && buf[2] === 0xff;
-  const png = buf.subarray(0, 8).equals(Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a]));
-  const webp = buf.toString('ascii', 0, 4) === 'RIFF' && buf.toString('ascii', 8, 12) === 'WEBP';
-  return jpeg || png || webp;
 }

@@ -41,30 +41,26 @@ export const Button = forwardRef<
 ));
 Button.displayName = 'Button';
 
+/** Border for a field: red when invalid, amber when the AI was not sure about the value. */
+const fieldBorder = (invalid?: boolean, warn?: boolean) =>
+  invalid ? 'border-red-500' : warn ? 'border-amber-400 bg-amber-400/10' : 'border-slate-700';
+
 const fieldBase =
   'w-full rounded-xl border bg-slate-900 px-3.5 py-2.5 text-slate-100 placeholder:text-slate-500 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-400/30';
 
 export const Input = forwardRef<
   HTMLInputElement,
-  InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean }
->(({ className, invalid, ...props }, ref) => (
-  <input
-    ref={ref}
-    className={cn(fieldBase, invalid ? 'border-red-500' : 'border-slate-700', className)}
-    {...props}
-  />
+  InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; warn?: boolean }
+>(({ className, invalid, warn, ...props }, ref) => (
+  <input ref={ref} className={cn(fieldBase, fieldBorder(invalid, warn), className)} {...props} />
 ));
 Input.displayName = 'Input';
 
 export const Select = forwardRef<
   HTMLSelectElement,
-  SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean }
->(({ className, invalid, ...props }, ref) => (
-  <select
-    ref={ref}
-    className={cn(fieldBase, invalid ? 'border-red-500' : 'border-slate-700', className)}
-    {...props}
-  />
+  SelectHTMLAttributes<HTMLSelectElement> & { invalid?: boolean; warn?: boolean }
+>(({ className, invalid, warn, ...props }, ref) => (
+  <select ref={ref} className={cn(fieldBase, fieldBorder(invalid, warn), className)} {...props} />
 ));
 Select.displayName = 'Select';
 
@@ -78,12 +74,15 @@ Textarea.displayName = 'Textarea';
 export function Field({
   label,
   error,
+  warning,
   hint,
   htmlFor,
   children,
 }: {
   label: string;
   error?: string;
+  /** Amber notice (e.g. low AI confidence). Shown instead of the hint, below an error. */
+  warning?: ReactNode;
   hint?: ReactNode;
   htmlFor?: string;
   children: ReactNode;
@@ -98,6 +97,8 @@ export function Field({
         <p className="text-sm text-red-400" role="alert">
           {error}
         </p>
+      ) : warning ? (
+        <p className="text-xs text-amber-300">{warning}</p>
       ) : (
         hint && <p className="text-xs text-slate-500">{hint}</p>
       )}

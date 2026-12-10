@@ -14,6 +14,7 @@ import {
   type DevicePrefill,
   type ScannedCode,
 } from './assign';
+import { AiLabelReader } from './AiLabelReader';
 import { BarcodeScanner } from './BarcodeScanner';
 
 export function ScanPage() {
@@ -22,6 +23,7 @@ export function ScanPage() {
   const [resetKey, setResetKey] = useState(0);
   const [manual, setManual] = useState('');
   const [busy, setBusy] = useState(false);
+  const [aiBusy, setAiBusy] = useState(false);
 
   const addCode = (value: string) =>
     setCodes((prev) =>
@@ -35,6 +37,11 @@ export function ScanPage() {
 
   /** Duplicate check first: a known serial opens its record and history instead of a new form. */
   const proceed = async (prefill: DevicePrefill) => {
+    // The AI may not find a serial at all: go straight to the form so the technician types it.
+    if (prefill.serial.length < 3) {
+      navigate('/devices/new', { state: { prefill } });
+      return;
+    }
     setBusy(true);
     try {
       const existing = await lookupDevice(prefill.serial);
@@ -69,7 +76,7 @@ export function ScanPage() {
         subtitle="Lee todos los códigos de la etiqueta y confirma cuál es cada uno"
       />
 
-      <BarcodeScanner onCode={addCode} resetKey={resetKey} paused={busy} />
+      <BarcodeScanner onCode={addCode} resetKey={resetKey} paused={busy || aiBusy} />
 
       <Card className="space-y-3">
         <div className="flex items-center justify-between">
@@ -126,6 +133,8 @@ export function ScanPage() {
           {prefill ? `Continuar con ${prefill.serial}` : 'Falta el S/N'}
         </Button>
       </Card>
+
+      <AiLabelReader disabled={busy} onBusyChange={setAiBusy} onRead={proceed} />
 
       <Card>
         <form onSubmit={submitManual} className="space-y-2">

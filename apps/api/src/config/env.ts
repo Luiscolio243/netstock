@@ -1,11 +1,19 @@
 import { existsSync } from 'node:fs';
 import { resolve } from 'node:path';
+import { VISION_PROVIDERS } from '@netstock/shared';
 import { z } from 'zod';
 
 /**
  * Environment configuration, validated once at startup.
  * The API refuses to boot with a missing or malformed variable instead of failing later at runtime.
  */
+/** Empty values in .env ("KEY=") count as not set. */
+const optionalSecret = z
+  .string()
+  .trim()
+  .optional()
+  .transform((v) => (v ? v : undefined));
+
 const envSchema = z.object({
   NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
   API_PORT: z.coerce.number().int().positive().default(3000),
@@ -15,6 +23,19 @@ const envSchema = z.object({
   REFRESH_TOKEN_TTL_DAYS: z.coerce.number().int().positive().default(7),
   UPLOADS_DIR: z.string().default('./uploads'),
   MAX_UPLOAD_MB: z.coerce.number().positive().max(20).default(5),
+
+  // AI vision fallback (phase 2). Keys are optional: without them the feature is just disabled.
+  VISION_PROVIDER: z.enum(VISION_PROVIDERS).default('gemini'),
+  VISION_FALLBACK_PROVIDER: z.enum([...VISION_PROVIDERS, 'none']).default('groq'),
+  VISION_TIMEOUT_MS: z.coerce.number().int().min(1000).max(120_000).default(20_000),
+  VISION_RATE_PER_MINUTE: z.coerce.number().int().positive().default(5),
+  VISION_RATE_PER_DAY: z.coerce.number().int().positive().default(60),
+  GEMINI_API_KEY: optionalSecret,
+  GEMINI_MODEL: z.string().trim().min(1).default('gemini-3.5-flash-lite'),
+  GROQ_API_KEY: optionalSecret,
+  GROQ_MODEL: z.string().trim().min(1).default('qwen/qwen3.8-27b'),
+  OPENROUTER_API_KEY: optionalSecret,
+  OPENROUTER_MODEL: z.string().trim().min(1).default('openrouter/free'),
 });
 
 export type Env = z.infer<typeof envSchema>;

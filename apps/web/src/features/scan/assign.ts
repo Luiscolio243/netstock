@@ -1,4 +1,10 @@
-import { classifyCode, normalizeMac, normalizeSerial } from '@netstock/shared';
+import {
+  classifyCode,
+  normalizeMac,
+  normalizeSerial,
+  type VisionExtractResponse,
+  type VisionProviderName,
+} from '@netstock/shared';
 
 export type CodeRole = 'serial' | 'mac' | 'gponSn' | 'extra' | 'ignore';
 
@@ -36,13 +42,24 @@ export function assignRole(codes: ScannedCode[], index: number, role: CodeRole):
   });
 }
 
+/** Form fields that can be highlighted for review after an AI read. */
+export type ReviewField = 'brand' | 'modelId' | 'serial' | 'mac' | 'gponSn';
+
 export interface DevicePrefill {
   serial: string;
-  /** How the serial was obtained: read from a barcode or typed by hand. */
-  source: 'BARCODE' | 'MANUAL';
+  /** How the serial was obtained: barcode, typed by hand or read from a photo by AI. */
+  source: 'BARCODE' | 'MANUAL' | 'AI_VISION';
   mac?: string;
   gponSn?: string;
   extraIds?: Record<string, string>;
+  brandId?: string;
+  modelId?: string;
+  /** AI read: fields the technician must double-check (shown in amber). */
+  lowConfidence?: ReviewField[];
+  /** AI read: brand/model text as printed, shown when it is not in the catalog. */
+  aiRead?: { brand: string | null; model: string | null; provider: VisionProviderName };
+  /** AI read: id of the label photo kept in memory (see labelPhoto.ts). */
+  labelPhotoId?: string;
 }
 
 /** Builds the form prefill. If no S/N was picked but a GPON SN exists, the GPON SN is used as the serial. */
@@ -64,5 +81,27 @@ export function toPrefill(codes: ScannedCode[]): DevicePrefill | null {
           extras.map((value, i) => [extras.length === 1 ? 'Código' : `Código ${i + 1}`, value]),
         )
       : undefined,
+  };
+}
+
+/** Builds the form prefill from an AI read. Anything uncertain or not found in the catalog is flagged. */
+export function toAiPrefill(res: VisionExtractResponse): DevicePrefill {
+  const { fields } = res;
+  const low: ReviewField[] = [];
+  if (fields.brand.confidence === 'low' || !res.brandId) low.push('brand');
+  if (fields.model.confidence === 'low' || !res.modelId) low.push('modelId');
+  if (fields.serial.confidence === 'low') low.push('serial');
+  if (fields.mac.confidence === 'low') low.push('mac');
+  if (fields.gponSn.confidence === 'low') low.push('gponSn');
+
+  return {
+    serial: fields.serial.value ?? '',
+    source: 'AI_VISION',
+    mac: fields.mac.value ?? undefined,
+    gponSn: fields.gponSn.value ?? undefined,
+    brandId: res.brandId ?? undefined,
+    modelId: res.modelId ?? undefined,
+    lowConfidence: low,
+    aiRead: { brand: fields.brand.value, model: fields.model.value, provider: res.provider },
   };
 }

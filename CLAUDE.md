@@ -19,16 +19,17 @@ el sistema guarda el historial. Proyecto de portafolio (Full Stack Jr / Backend 
 
 ## Decisiones técnicas (no cambiarlas sin preguntar)
 
-| Tema               | Decisión                                                                 | Motivo                                                                    |
-| ------------------ | ------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
-| Validación         | **zod** en `packages/shared` (no class-validator)                        | Mismas reglas en API y web; Swagger con `z.toJSONSchema`                  |
-| Contraseñas        | **argon2id** (no bcrypt)                                                 | Recomendación actual de OWASP                                             |
-| Lector de etiqueta | `BarcodeDetector` nativo + ponyfill **ZXing WASM** (no html5-qrcode)     | html5-qrcode sin mantenimiento desde 2023; el WASM se precachea (offline) |
-| Tests              | **Vitest** (no Jest)                                                     | NestJS 12 es ESM-only y su plantilla trae Vitest; misma API que Jest      |
-| Rol técnico        | `TECHNICIAN` en código, "Técnico" en la UI                               | Código en inglés                                                          |
-| Auth               | Access JWT en memoria (15 min) + refresh rotativo en cookie httpOnly     | Detección de reuso con gracia de 10 s; login limitado a 5/min             |
-| Prisma 7           | Generador `prisma-client` (ESM) en `apps/api/src/generated` + `PrismaPg` | El CLI no lee `.env` solo: `prisma.config.ts` usa `process.loadEnvFile`   |
-| Puertos locales    | PostgreSQL **5433**, web Docker **8088**, web dev 5173, API 3000         | La PC del usuario ya usa 5432 (PostgreSQL nativo) y 8080                  |
+| Tema               | Decisión                                                                   | Motivo                                                                    |
+| ------------------ | -------------------------------------------------------------------------- | ------------------------------------------------------------------------- |
+| Validación         | **zod** en `packages/shared` (no class-validator)                          | Mismas reglas en API y web; Swagger con `z.toJSONSchema`                  |
+| Contraseñas        | **argon2id** (no bcrypt)                                                   | Recomendación actual de OWASP                                             |
+| Lector de etiqueta | `BarcodeDetector` nativo + ponyfill **ZXing WASM** (no html5-qrcode)       | html5-qrcode sin mantenimiento desde 2023; el WASM se precachea (offline) |
+| Tests              | **Vitest** (no Jest)                                                       | NestJS 12 es ESM-only y su plantilla trae Vitest; misma API que Jest      |
+| Rol técnico        | `TECHNICIAN` en código, "Técnico" en la UI                                 | Código en inglés                                                          |
+| Auth               | Access JWT en memoria (15 min) + refresh rotativo en cookie httpOnly       | Detección de reuso con gracia de 10 s; login limitado a 5/min             |
+| Prisma 7           | Generador `prisma-client` (ESM) en `apps/api/src/generated` + `PrismaPg`   | El CLI no lee `.env` solo: `prisma.config.ts` usa `process.loadEnvFile`   |
+| IA de visión       | `VisionProvider` con `fetch` directo (sin SDKs); Gemini → Groq de respaldo | Cambiar de proveedor o modelo es solo `.env`; los modelos gratis cambian  |
+| Puertos locales    | PostgreSQL **5433**, web Docker **8088**, web dev 5173, API 3000           | La PC del usuario ya usa 5432 (PostgreSQL nativo) y 8080                  |
 
 ## Estructura
 
@@ -38,9 +39,10 @@ apps/api         NestJS 12 + Prisma 7 + PostgreSQL 17 (Swagger en /api/docs)
   src/auth       login/refresh/logout, guards globales (JWT, roles, throttle)
   src/devices    CRUD de equipos, lookup por serial, eventos de historial, fotos
   src/catalog    marcas y modelos (alias y patrón de serial para futuras marcas)
+  src/vision     lectura de etiquetas con IA: proveedores, fallback, límite por usuario, log
   src/branches   sucursales · src/users (solo ADMIN) · src/storage (disco local)
 apps/web         React 19 + Vite 8 + Tailwind 4 + TanStack Query, PWA (vite-plugin-pwa)
-  src/features/scan     escáner continuo + asignación de códigos a S/N / MAC / GPON SN
+  src/features/scan     escáner continuo + asignación de códigos a S/N / MAC / GPON SN + "Leer con IA"
   src/features/devices  lista con filtros, alta, detalle con historial, edición
   src/features/admin    usuarios, catálogo, sucursales
 packages/shared  enums, etiquetas en español, schemas zod, helpers de identificadores
@@ -61,6 +63,10 @@ npm run tunnel           # túnel de Cloudflare a npm run dev (redes con aislami
 npm run lint; npm run typecheck; npm test; npm run build
 docker compose up -d --build   # stack completo en http://localhost:8088
 ```
+
+Para probar la IA hace falta al menos `GEMINI_API_KEY` o `GROQ_API_KEY` en `.env` (reiniciar `npm run dev`).
+Los nombres de modelo por defecto se revisaron en dic-2026; si un proveedor responde 404/400 por modelo, cambiar
+`GEMINI_MODEL` / `GROQ_MODEL`. El puerto 3001 de la PC ya está ocupado por otro programa.
 
 Notas del entorno del usuario: la WiFi `hotspotDEMOs` es abierta y aísla a los clientes, así que el celular no llega
 a la IP de la PC; para probar en el celular usar `npm run tunnel`. Además: el registro de npm es lento (usar `--prefer-offline`) y la telemetría de Prisma se
@@ -86,10 +92,28 @@ winget, abrir una terminal nueva.
 - **Infra:** Docker Compose (db, api, web con nginx). HTTPS local con mkcert o túnel de Cloudflare.
 - **Tests:** shared 8, api 14, web 5 (Vitest).
 
+### ✅ Fase 2 — IA de visión como respaldo (terminada)
+
+- **API:** `POST /api/vision/extract` (multipart, campo `image`, máx 5 MB, bytes mágicos) y `GET /api/vision/status`.
+  - `VisionProvider` con `GeminiProvider`, `GroqProvider` y `OpenRouterProvider` (Groq y OpenRouter comparten la
+    clase OpenAI-compatible). Se eligen con `VISION_PROVIDER` / `VISION_FALLBACK_PROVIDER`; modelo por `*_MODEL`.
+  - Si el principal falla por lo que sea (429, 5xx, timeout, red, JSON inválido) se intenta el de respaldo.
+    Sin key en ningún proveedor → 503 `VISION_DISABLED`; ambos fallan → 503 `VISION_UNAVAILABLE`.
+  - La respuesta del modelo se valida con zod (`parseVisionResponse` en shared): MAC normalizada, serial no vacío,
+    GPON SN con formato; lo que no cumple o el modelo marca como dudoso vuelve con `confidence: "low"`.
+    Una respuesta válida con campos dudosos **no** dispara el fallback (lo revisa el técnico).
+  - Marca/modelo leídos se buscan en el catálogo (nombre o alias, `matchCatalog`); si no coinciden → `low`.
+  - Límite por usuario (`VISION_RATE_PER_MINUTE`/`_PER_DAY`, 5/min y 60/día) → 429 `VISION_RATE_LIMIT`.
+  - Tabla `VisionRequest`: una fila por intento (proveedor, modelo, ms, éxito, fallback, status HTTP, error,
+    campos dudosos). Además una línea `[Vision] provider=… latency=…ms` en el log.
+- **Web:** en Escanear, "Leer con IA" (solo si `/vision/status` dice `enabled`): foto → compresión → API →
+  mismo flujo que el escáner (serial existente abre el detalle; si no, formulario). Campos dudosos en amarillo
+  con aviso arriba; se quitan al editarlos. La foto de la etiqueta se ofrece como foto del equipo (casilla).
+  El almacenamiento sigue detrás de `StorageService` (disco local; S3/R2 = otra implementación).
+- **Tests:** shared 29, api 33, web 7.
+
 ### ⏳ Pendiente
 
-- **Fase 2:** fallback con IA de visión (Gemini Flash; Groq/OpenRouter de respaldo) detrás de un adaptador
-  `VisionProvider` elegido con `VISION_PROVIDER`; reintento en 429, validación zod, marca de baja confianza.
 - **Fase 3:** agente Python (adaptar `lhg_serial.py`) que hace POST a `/api/devices` con API key; equipos vistos por
   MNDP que no responden la API → "Requiere Netinstall".
 - **Fase 4:** dashboard, historial y exportación a Excel (Fecha, Sucursal, Marca, Modelo, Serial, MAC, Estado, Notas).

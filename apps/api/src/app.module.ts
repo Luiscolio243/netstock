@@ -11,6 +11,7 @@ import { HealthController } from './health/health.controller.js';
 import { PrismaModule } from './prisma/prisma.module.js';
 import { StorageModule } from './storage/storage.module.js';
 import { UsersModule } from './users/users.module.js';
+import { VisionModule } from './vision/vision.module.js';
 
 @Module({
   imports: [
@@ -24,6 +25,7 @@ import { UsersModule } from './users/users.module.js';
     BranchesModule,
     CatalogModule,
     DevicesModule,
+    VisionModule,
   ],
   controllers: [HealthController],
   providers: [

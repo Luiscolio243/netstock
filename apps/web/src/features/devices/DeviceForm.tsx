@@ -6,16 +6,17 @@ import {
   type CreateDeviceData,
   type CreateDeviceInput,
 } from '@netstock/shared';
-import { Camera, ImageOff, Plus, Trash2 } from 'lucide-react';
+import { Camera, ImageOff, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { StatusPicker } from '../../components/StatusPicker';
 import { Button, Card, Field, Input, Select, Spinner, Textarea } from '../../components/ui';
 import { useAuth } from '../../lib/auth';
 import { useBranches, useBrands } from '../../lib/queries';
+import type { DevicePrefill, ReviewField } from '../scan/assign';
 
 export interface DeviceFormValues extends CreateDeviceData {
-  photo: File | null;
+  photo: Blob | null;
 }
 
 interface Props {
@@ -23,28 +24,64 @@ interface Props {
   submitLabel: string;
   /** Edit mode hides the photo picker (photos are replaced from the detail page). */
   allowPhoto?: boolean;
+  /** AI read: preselected brand when the model could not be matched. */
+  initialBrandId?: string;
+  /** AI read: fields to highlight in amber until the technician edits them. */
+  review?: ReviewField[];
+  aiRead?: DevicePrefill['aiRead'];
+  /** AI read: the label photo, offered as the device photo. */
+  labelPhoto?: Blob | null;
   onSubmit: (values: DeviceFormValues) => Promise<void>;
 }
 
+const REVIEW_LABELS: Record<ReviewField, string> = {
+  brand: 'marca',
+  modelId: 'modelo',
+  serial: 'S/N',
+  mac: 'MAC',
+  gponSn: 'GPON SN',
+};
+const REVIEW_HINT = '⚠ La IA no está segura de este valor: compáralo con la etiqueta.';
+const aiReadHint = (read: string | null | undefined, what: string) =>
+  read ? `⚠ La IA leyó "${read}"` : `⚠ La IA no encontró ${what}`;
+
 type ExtraRow = { key: string; value: string };
 
-export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }: Props) {
+export function DeviceForm({
+  initial,
+  submitLabel,
+  allowPhoto = true,
+  initialBrandId: brandHint,
+  review = [],
+  aiRead,
+  labelPhoto = null,
+  onSubmit,
+}: Props) {
   const { data: brands, isLoading } = useBrands();
   const { data: branches } = useBranches();
   const { user } = useAuth();
   const initialBrandId = useMemo(
-    () => brands?.find((b) => b.models.some((m) => m.id === initial.modelId))?.id ?? '',
-    [brands, initial.modelId],
+    () => brands?.find((b) => b.models.some((m) => m.id === initial.modelId))?.id ?? brandHint ?? '',
+    [brands, initial.modelId, brandHint],
   );
+  const [brandEdited, setBrandEdited] = useState(false);
   const [brandId, setBrandId] = useState('');
   const [extras, setExtras] = useState<ExtraRow[]>(
     Object.entries(initial.extraIds ?? {}).map(([key, value]) => ({ key, value })),
   );
-  const [photo, setPhoto] = useState<File | null>(null);
+  const [photo, setPhoto] = useState<Blob | null>(labelPhoto);
+  const [attachPhoto, setAttachPhoto] = useState(true);
   const [photoPreview, setPhotoPreview] = useState<string | null>(null);
+  const photoIsLabel = Boolean(labelPhoto && photo === labelPhoto);
 
   useEffect(() => setBrandId((current) => current || initialBrandId), [initialBrandId]);
-  useEffect(() => () => void (photoPreview && URL.revokeObjectURL(photoPreview)), [photoPreview]);
+  // One object URL per photo, revoked when the photo changes or the form unmounts.
+  useEffect(() => {
+    if (!photo) return setPhotoPreview(null);
+    const url = URL.createObjectURL(photo);
+    setPhotoPreview(url);
+    return () => URL.revokeObjectURL(url);
+  }, [photo]);
 
   const {
     register,
@@ -52,7 +89,7 @@ export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }
     handleSubmit,
     watch,
     setValue,
-    formState: { errors, isSubmitting },
+    formState: { errors, isSubmitting, dirtyFields },
   } = useForm<CreateDeviceInput, unknown, CreateDeviceData>({
     resolver: zodResolver(createDeviceSchema),
     defaultValues: {
@@ -80,24 +117,51 @@ export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }
     serial && brand?.serialPattern && !matchesSerialPattern(serial, brand.serialPattern),
   );
 
+  // A flagged field stays amber until the technician touches it.
+  const needsReview = (field: ReviewField) =>
+    review.includes(field) && (field === 'brand' ? !brandEdited : !dirtyFields[field]);
+  const pending = review.filter(needsReview);
+
   const submit = handleSubmit(async (data) => {
     const extraIds = Object.fromEntries(
       extras.filter((r) => r.key.trim() && r.value.trim()).map((r) => [r.key.trim(), r.value.trim()]),
     );
-    await onSubmit({ ...data, extraIds: Object.keys(extraIds).length ? extraIds : null, photo });
+    await onSubmit({
+      ...data,
+      extraIds: Object.keys(extraIds).length ? extraIds : null,
+      photo: photoIsLabel && !attachPhoto ? null : photo,
+    });
   });
 
   if (isLoading) return <Spinner />;
 
   return (
     <form onSubmit={submit} className="space-y-4" noValidate>
+      {pending.length > 0 && (
+        <div
+          role="status"
+          className="flex gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-200"
+        >
+          <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden />
+          <p>
+            Revisa contra la etiqueta: <strong>{pending.map((f) => REVIEW_LABELS[f]).join(', ')}</strong>. La
+            IA no pudo leerlos con seguridad.
+          </p>
+        </div>
+      )}
       <Card className="space-y-4">
         <div className="grid grid-cols-2 gap-3">
-          <Field label="Marca" htmlFor="brand">
+          <Field
+            label="Marca"
+            htmlFor="brand"
+            warning={needsReview('brand') ? aiReadHint(aiRead?.brand, 'la marca') : undefined}
+          >
             <Select
               id="brand"
               value={brandId}
+              warn={needsReview('brand')}
               onChange={(e) => {
+                setBrandEdited(true);
                 setBrandId(e.target.value);
                 const models = brands?.find((b) => b.id === e.target.value)?.models ?? [];
                 setValue('modelId', models.length === 1 ? models[0].id : '', { shouldValidate: false });
@@ -111,8 +175,19 @@ export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }
               ))}
             </Select>
           </Field>
-          <Field label="Modelo" htmlFor="modelId" error={errors.modelId && 'Elige el modelo'}>
-            <Select id="modelId" disabled={!brand} invalid={Boolean(errors.modelId)} {...register('modelId')}>
+          <Field
+            label="Modelo"
+            htmlFor="modelId"
+            error={errors.modelId && 'Elige el modelo'}
+            warning={needsReview('modelId') ? aiReadHint(aiRead?.model, 'el modelo') : undefined}
+          >
+            <Select
+              id="modelId"
+              disabled={!brand}
+              invalid={Boolean(errors.modelId)}
+              warn={needsReview('modelId')}
+              {...register('modelId')}
+            >
               <option value="">{brand ? 'Elegir…' : '—'}</option>
               {brand?.models.map((m) => (
                 <option key={m.id} value={m.id}>
@@ -127,6 +202,7 @@ export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }
           label="S/N (serial de la etiqueta)"
           htmlFor="serial"
           error={errors.serial?.message}
+          warning={needsReview('serial') ? REVIEW_HINT : undefined}
           hint={
             serialLooksOff
               ? `⚠ No coincide con el formato habitual de ${brand?.name}. Verifícalo.`
@@ -140,12 +216,18 @@ export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }
             autoCorrect="off"
             spellCheck={false}
             invalid={Boolean(errors.serial)}
+            warn={needsReview('serial')}
             {...register('serial')}
           />
         </Field>
 
         <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-          <Field label="MAC (opcional)" htmlFor="mac" error={errors.mac?.message}>
+          <Field
+            label="MAC (opcional)"
+            htmlFor="mac"
+            error={errors.mac?.message}
+            warning={needsReview('mac') ? REVIEW_HINT : undefined}
+          >
             <Input
               id="mac"
               className="font-mono uppercase"
@@ -154,16 +236,23 @@ export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }
               autoCorrect="off"
               spellCheck={false}
               invalid={Boolean(errors.mac)}
+              warn={needsReview('mac')}
               {...register('mac')}
             />
           </Field>
-          <Field label="GPON SN (opcional)" htmlFor="gponSn" error={errors.gponSn?.message}>
+          <Field
+            label="GPON SN (opcional)"
+            htmlFor="gponSn"
+            error={errors.gponSn?.message}
+            warning={needsReview('gponSn') ? REVIEW_HINT : undefined}
+          >
             <Input
               id="gponSn"
               className="font-mono uppercase"
               autoCapitalize="characters"
               autoCorrect="off"
               spellCheck={false}
+              warn={needsReview('gponSn')}
               {...register('gponSn')}
             />
           </Field>
@@ -248,20 +337,28 @@ export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }
               <div className="relative">
                 <img
                   src={photoPreview}
-                  alt="Vista previa"
-                  className="max-h-60 w-full rounded-xl object-cover"
+                  alt={photoIsLabel ? 'Foto de la etiqueta' : 'Vista previa'}
+                  className={`max-h-60 w-full rounded-xl object-cover ${photoIsLabel && !attachPhoto ? 'opacity-40' : ''}`}
                 />
                 <Button
                   type="button"
                   variant="secondary"
                   className="absolute top-2 right-2 min-h-9 px-2"
-                  onClick={() => {
-                    setPhoto(null);
-                    setPhotoPreview(null);
-                  }}
+                  onClick={() => setPhoto(null)}
                 >
                   <ImageOff className="size-4" aria-hidden /> Quitar
                 </Button>
+                {photoIsLabel && (
+                  <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-slate-300">
+                    <input
+                      type="checkbox"
+                      className="size-5 accent-brand-500"
+                      checked={attachPhoto}
+                      onChange={(e) => setAttachPhoto(e.target.checked)}
+                    />
+                    Adjuntar esta foto de la etiqueta al equipo
+                  </label>
+                )}
               </div>
             ) : (
               <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 text-sm text-slate-300 hover:border-slate-500">
@@ -271,11 +368,7 @@ export function DeviceForm({ initial, submitLabel, allowPhoto = true, onSubmit }
                   accept="image/*"
                   capture="environment"
                   className="sr-only"
-                  onChange={(e) => {
-                    const file = e.target.files?.[0] ?? null;
-                    setPhoto(file);
-                    setPhotoPreview(file ? URL.createObjectURL(file) : null);
-                  }}
+                  onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
                 />
               </label>
             )}

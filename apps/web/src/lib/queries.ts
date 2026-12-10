@@ -17,6 +17,8 @@ import type {
   UpdateModelInput,
   UpdateUserInput,
   UserDto,
+  VisionExtractResponse,
+  VisionStatusResponse,
 } from '@netstock/shared';
 import { keepPreviousData, useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { api } from './api';
@@ -147,6 +149,20 @@ export const useDevice = (id: string | undefined) =>
 
 export const lookupDevice = (serial: string) =>
   api<DeviceDetailDto>('/devices/lookup', { query: { serial } });
+
+/** Whether the server has an AI vision provider configured (hides the "Leer con IA" button otherwise). */
+export const useVisionStatus = () =>
+  useQuery({
+    queryKey: ['vision', 'status'],
+    queryFn: () => api<VisionStatusResponse>('/vision/status'),
+    staleTime: 5 * 60_000,
+  });
+
+export const extractLabel = (image: Blob) => {
+  const form = new FormData();
+  form.append('image', image, 'label.jpg');
+  return api<VisionExtractResponse>('/vision/extract', { method: 'POST', body: form });
+};
 
 export function useDeviceMutations() {
   const qc = useQueryClient();

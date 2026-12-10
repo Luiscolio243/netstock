@@ -56,19 +56,20 @@ model Branch {
 }
 
 model User {
-  id            String         @id @default(cuid())
-  username      String         @unique
-  name          String
-  passwordHash  String
-  role          Role           @default(TECHNICIAN)
-  active        Boolean        @default(true)
-  branchId      String?
-  branch        Branch?        @relation(fields: [branchId], references: [id])
-  devices       Device[]       @relation("DeviceCreatedBy")
-  events        DeviceEvent[]
-  refreshTokens RefreshToken[]
-  createdAt     DateTime       @default(now())
-  updatedAt     DateTime       @updatedAt
+  id             String          @id @default(cuid())
+  username       String          @unique
+  name           String
+  passwordHash   String
+  role           Role            @default(TECHNICIAN)
+  active         Boolean         @default(true)
+  branchId       String?
+  branch         Branch?         @relation(fields: [branchId], references: [id])
+  devices        Device[]        @relation("DeviceCreatedBy")
+  events         DeviceEvent[]
+  refreshTokens  RefreshToken[]
+  visionRequests VisionRequest[]
+  createdAt      DateTime        @default(now())
+  updatedAt      DateTime        @updatedAt
 }
 
 model RefreshToken {
@@ -159,4 +160,28 @@ model DeviceEvent {
   createdAt   DateTime      @default(now())
 
   @@index([deviceId, createdAt])
+}
+
+/// One row per call to an AI vision provider (each fallback attempt is its own row).
+/// Feeds latency / success-rate metrics per provider.
+model VisionRequest {
+  id         String   @id @default(cuid())
+  provider   String
+  model      String
+  success    Boolean
+  latencyMs  Int
+  /// True when this attempt was the fallback provider after the primary failed.
+  isFallback Boolean  @default(false)
+  /// HTTP status from the provider, when there was one (e.g. 429).
+  httpStatus Int?
+  /// Short failure reason: RATE_LIMITED, TIMEOUT, HTTP_ERROR, BAD_RESPONSE, NOT_CONFIGURED, NETWORK.
+  errorCode  String?
+  /// Fields the parser marked as low confidence, e.g. ["serial", "mac"].
+  lowFields  String[] @default([])
+  userId     String?
+  user       User?    @relation(fields: [userId], references: [id], onDelete: SetNull)
+  createdAt  DateTime @default(now())
+
+  @@index([createdAt])
+  @@index([provider, createdAt])
 }
