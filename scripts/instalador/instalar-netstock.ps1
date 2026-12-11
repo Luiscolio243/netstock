@@ -112,19 +112,24 @@ Write-Step 'Subsistema de Windows para Linux (lo usa Docker)'
 # "wsl --status" fails when WSL is installed but has no distribution yet (Docker adds its own), so it
 # is not a reliable check: a running Docker engine or "wsl --version" means WSL is there.
 $wslMarker = Join-Path $root '.wsl-install-attempted'
-$wslReady = Test-DockerReady
-if (-not $wslReady) { Invoke-Native { wsl --version } | Out-Null; $wslReady = ($LASTEXITCODE -eq 0) }
+# Calling wsl.exe before WSL is installed shows a hidden "press any key to install" prompt, so look for
+# the installed WSL (C:\Program Files\WSL) instead of asking wsl.exe.
+$wslReady = (Test-DockerReady) -or (Test-Path (Join-Path $env:ProgramFiles 'WSL\wsl.exe'))
 if ($wslReady) {
   Write-Ok 'Listo'
 } elseif (Test-Path $wslMarker) {
   # Already installed once and restarted: do not loop through restarts.
   Remove-Item $wslMarker -Force
-  Write-Warn 'WSL sigue sin responder después de reiniciar. Abre "Terminal (administrador)" y corre: wsl --install --no-distribution'
+  Write-Warn 'WSL sigue sin instalarse después de reiniciar. Abre "Terminal (administrador)" y corre: winget install --id Microsoft.WSL -e --source winget'
   Write-Warn 'Si dice que falta la virtualización, actívala en el BIOS (Virtualization Technology). Luego reinicia y vuelve a abrir el instalador.'
   exit 1
 } else {
-  Write-Info 'Instalando WSL (tarda unos minutos y no muestra avance)...'
-  Invoke-Native { wsl --install --no-distribution } | Out-Null
+  # "wsl --install" failed with "Error catastrófico" on a real PC; the features plus winget's package work.
+  Write-Info 'Activando las funciones de Windows para WSL...'
+  Invoke-Native { dism.exe /online /enable-feature /featurename:Microsoft-Windows-Subsystem-Linux /all /norestart } | Out-Null
+  Invoke-Native { dism.exe /online /enable-feature /featurename:VirtualMachinePlatform /all /norestart } | Out-Null
+  Write-Info 'Instalando WSL (tarda unos minutos)...'
+  Invoke-Native { winget install --id Microsoft.WSL -e --silent --source winget --accept-source-agreements --accept-package-agreements } | Out-Null
   Set-Content -Path $wslMarker -Value (Get-Date -Format s) -Encoding ASCII
   $needsRestart = $true
 }
