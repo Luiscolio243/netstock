@@ -26,13 +26,31 @@ function Update-SessionPath {
   $env:Path = "$machine;$user;$(Join-Path $env:ProgramFiles 'Docker\Docker\resources\bin')"
 }
 
+<#
+  Finds git.exe even when it is not in this session's PATH: a per-user install (another account's
+  profile when the administrator is a different user) or a machine install made by this script.
+#>
+function Find-Git {
+  $cmd = Get-Command git -ErrorAction SilentlyContinue
+  if ($cmd) { return $cmd.Source }
+  $candidates = @(
+    (Join-Path $env:ProgramFiles 'Git\cmd\git.exe'),
+    (Join-Path ${env:ProgramFiles(x86)} 'Git\cmd\git.exe'),
+    (Join-Path $env:LOCALAPPDATA 'Programs\Git\cmd\git.exe')
+  ) + @(Get-ChildItem 'C:\Users\*\AppData\Local\Programs\Git\cmd\git.exe' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
+  foreach ($c in $candidates) {
+    if ($c -and (Test-Path $c)) { $env:Path = "$(Split-Path -Parent $c);$env:Path"; return $c }
+  }
+  return $null
+}
+
 function Find-Mkcert {
   $cmd = Get-Command mkcert -ErrorAction SilentlyContinue
   if ($cmd) { return $cmd.Source }
   $candidates = @(
     (Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Links\mkcert.exe'),
     (Join-Path $env:ProgramFiles 'WinGet\Links\mkcert.exe')
-  )
+  ) + @(Get-ChildItem 'C:\Users\*\AppData\Local\Microsoft\WinGet\Links\mkcert.exe' -ErrorAction SilentlyContinue | ForEach-Object { $_.FullName })
   foreach ($c in $candidates) { if (Test-Path $c) { return $c } }
   $packages = Join-Path $env:LOCALAPPDATA 'Microsoft\WinGet\Packages'
   if (Test-Path $packages) {

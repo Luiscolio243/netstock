@@ -45,20 +45,30 @@ Write-Info 'Al instalarlos con winget se aceptan las licencias de Git, Docker De
 
 $needsRestart = $false
 $packages = @(
-  @{ Id = 'Git.Git'; Name = 'Git'; Present = { [bool](Get-Command git -ErrorAction SilentlyContinue) } },
-  @{ Id = 'FiloSottile.mkcert'; Name = 'mkcert'; Present = { [bool](Find-Mkcert) } },
+  @{ Id = 'Git.Git'; Name = 'Git'; Scope = 'machine'; Present = { [bool](Find-Git) } },
+  @{ Id = 'FiloSottile.mkcert'; Name = 'mkcert'; Scope = 'machine'; Present = { [bool](Find-Mkcert) } },
   @{ Id = 'Docker.DockerDesktop'; Name = 'Docker Desktop'; Present = { Test-Path (Join-Path $env:ProgramFiles 'Docker\Docker\Docker Desktop.exe') } }
 )
 Update-SessionPath
 foreach ($p in $packages) {
   if (& $p.Present) { Write-Ok "$($p.Name): ya está instalado"; continue }
   Write-Info "Instalando $($p.Name) (puede tardar varios minutos)..."
-  Invoke-Native { winget install --id $p.Id -e --silent --accept-source-agreements --accept-package-agreements } | Out-Null
+  # Machine scope for the packages that offer it: a per-user install would only exist for the admin account.
+  $scopeArgs = @()
+  if ($p.Scope) { $scopeArgs = @('--scope', $p.Scope) }
+  Invoke-Native { winget install --id $p.Id -e --silent @scopeArgs --accept-source-agreements --accept-package-agreements } | Out-Null
   $code = $LASTEXITCODE
   Update-SessionPath
   if ($code -eq 3010) { $needsRestart = $true }
   if (-not (& $p.Present)) {
     if ($p.Id -eq 'Docker.DockerDesktop' -and $code -eq 0) { $needsRestart = $true }
+    elseif ($code -eq -1978335107) {
+      # 0x8A15007D: winget refuses to touch a package installed only for one user from an admin window.
+      Write-Warn "$($p.Name) ya está instalado solo para un usuario de Windows y winget no lo puede usar desde el administrador."
+      Write-Warn "Desinstálalo en Configuración > Aplicaciones > Aplicaciones instaladas ($($p.Name)) y vuelve a abrir el instalador:"
+      Write-Warn 'se instala de nuevo para toda la PC.'
+      exit 1
+    }
     else { Write-Warn "No se pudo instalar $($p.Name) (código $code). Revisa el internet y vuelve a abrir el instalador."; exit 1 }
   }
   Write-Ok "$($p.Name): instalado"
@@ -66,7 +76,7 @@ foreach ($p in $packages) {
 
 # ---------------------------------------------------------------- 2. Source code
 Write-Step "Descargando NetStock en $Folder"
-$git = (Get-Command git).Source
+$git = Find-Git
 if (Test-Path (Join-Path $Folder '.git')) {
   $out = Invoke-Native { & $git -c "safe.directory=*" -C $Folder pull --ff-only }
   if ($LASTEXITCODE -ne 0) { Write-Warn "No se pudo actualizar ($($out -join ' ')). Sigo con la versión que ya está." }
