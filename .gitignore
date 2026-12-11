@@ -39,6 +39,8 @@ Thumbs.db
 
 # Local HTTPS certificates (scripts/dev-certs.ps1)
 apps/web/certs/
+# Local install certificates (scripts/instalador)
+/certs/
 
 # Local Claude Code preview config
 .claude/

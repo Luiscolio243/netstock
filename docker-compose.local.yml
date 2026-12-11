@@ -1,0 +1,15 @@
+# Local install on one PC, used from phones on the same WiFi (scripts/instalador/instalar-netstock.bat).
+# The installer sets COMPOSE_FILE in .env, so a plain `docker compose up -d` in the folder uses both files.
+#
+# - HTTPS on ${HTTPS_PORT} (8443) for every device on the network: the phone camera needs it.
+# - Plain HTTP only for this PC (127.0.0.1): nobody on the WiFi can log in without encryption.
+# - /certificado/netstock-ca.crt: the local certificate authority the phones install once.
+services:
+  web:
+    ports: !override
+      - '127.0.0.1:${WEB_PORT:-8088}:80'
+      - '${HTTPS_PORT:-8443}:443'
+    volumes:
+      - ./deploy/local/https.conf:/etc/nginx/conf.d/https.conf:ro
+      - ./certs/local:/etc/nginx/certs:ro
+      - ./certs/public:/usr/share/nginx/html/certificado:ro

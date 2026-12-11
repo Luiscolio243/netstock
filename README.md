@@ -245,6 +245,15 @@ pon `DEMO_SEED=true` y `SEED_DEMO_PASSWORD` en `.env` antes del último comando.
 Modo desarrollo (hot reload), tests y cómo probar en el celular: [docs/DEVELOPMENT.md](docs/DEVELOPMENT.md).
 Despliegue gratuito paso a paso: [docs/DEPLOY.md](docs/DEPLOY.md).
 
+### Copia local para una PC del taller, con celulares por WiFi
+
+`scripts\instalador\instalar-netstock.bat` instala todo en Windows con doble clic: Git, Docker Desktop y mkcert
+(winget), descarga el proyecto en `C:\NetStock`, genera `.env` con secretos al azar, crea una autoridad
+certificadora local y el certificado para las IP de la PC, abre el puerto en el firewall (solo redes privadas) y
+arranca el stack con `docker-compose.local.yml`: HTTPS en el puerto 8443 para los celulares (la cámara lo exige) y
+HTTP solo en `127.0.0.1`. El acceso directo **NetStock** renueva el certificado si la PC cambió de IP. Guía para el
+encargado, con los pasos para instalar el certificado en Android y iPhone: [docs/INSTALAR-LOCAL.md](docs/INSTALAR-LOCAL.md).
+
 ## Estructura
 
 ```
@@ -254,6 +263,8 @@ apps/api         API REST: NestJS + Prisma (auth, devices, catalog, vision, agen
 apps/web         PWA: React + Vite (scan, devices, dashboard, admin)
 packages/shared  schemas zod, enums, etiquetas y helpers de identificadores
 agent/           agente MikroTik en Python, con su cola offline y tests
+scripts/         certificados de desarrollo e instalador local para Windows (scripts/instalador)
+deploy/local/    HTTPS de nginx para la copia local (docker-compose.local.yml)
 .github/         CI y keep-alive de la API en Render
 render.yaml      Blueprint de Render (API)  ·  apps/web/vercel.json (web)
 ```

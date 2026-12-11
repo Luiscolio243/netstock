@@ -46,6 +46,7 @@ el sistema guarda el historial. Proyecto de portafolio (Full Stack Jr / Backend 
 | Login              | 5/min por IP + **10/min por usuario** (`LoginRateLimitGuard`)                            | Llamando directo a Render se puede falsificar la IP; por usuario no       |
 | Importar Excel     | Admin → Importar: vista previa y luego importación, ambas releen el archivo              | Sin estado en el servidor; nada se guarda sin que el admin lo vea         |
 | Abrir Captura LHG  | `.reg` generado en la web con esquemas `netstock-lhg-*:` (HKCU), un `.bat` fijo cada uno | La web no puede abrir programas; sin `%1` no hay inyección desde la URL   |
+| Copia local        | `scripts/instalador` + `docker-compose.local.yml`: mkcert, HTTPS 8443 en la LAN          | La cámara exige HTTPS; los datos no salen de la WiFi                      |
 | Producción         | **Sin demo** (datos reales de la empresa) y Swagger apagado                              | Inventario confidencial; la demo solo en local con `DEMO_SEED=true`       |
 
 ## Estructura
@@ -68,9 +69,10 @@ apps/web         React 19 + Vite 8 + Tailwind 4 + TanStack Query, PWA (vite-plug
   src/features/dashboard  Panel (solo ADMIN): tarjetas y gráficas con Recharts
   src/features/admin    usuarios, catálogo, sucursales, API keys del agente, importar Excel, guía y botones de Captura LHG
 packages/shared  enums, etiquetas en español, schemas zod, helpers de identificadores
-scripts/         dev-certs.ps1 (HTTPS local con mkcert)
+scripts/         dev-certs.ps1 (HTTPS local con mkcert) · instalador/ (copia local en Windows: instalar y abrir)
+deploy/local/    https.conf de nginx para la copia local (lo monta docker-compose.local.yml)
 agent/           agente MikroTik en Python (netstock_agent/, tests/, config.example.yaml, iniciar.bat)
-docs/            DEVELOPMENT.md (dev, tests, celular), DEPLOY.md (Neon + Render + Vercel), screenshots/
+docs/            DEVELOPMENT.md (dev, tests, celular), DEPLOY.md (Neon + Render + Vercel), INSTALAR-LOCAL.md, screenshots/
 .github/         ci.yml (lint, tests, e2e, build, pytest, imágenes Docker) y keep-alive.yml (ping a la demo)
 render.yaml      Blueprint de Render · apps/web/vercel.json (rewrite /api y cabeceras de seguridad)
 ```
@@ -255,6 +257,26 @@ winget, abrir una terminal nueva.
   el admin (validada: sin `" % ^ ! & | < >`); cada esquema `netstock-lhg-<acción>:` corre `cmd.exe /d /c call
 "<carpeta>\<bat>"` y no lee la URL. Fuera de Windows los botones se desactivan. También hay `.reg` para quitarlos.
 - **Tests:** shared 29, api 131 + 32 e2e, web 14, agente 44 (pytest).
+
+### ✅ Copia local para el encargado (terminada)
+
+- **Instalador** `scripts/instalador/instalar-netstock.bat` (se eleva a admin) → `instalar-netstock.ps1` +
+  `netstock-comun.ps1` (PowerShell 5.1, archivos con BOM por los acentos). Se puede volver a correr: salta lo hecho y
+  actualiza (`git pull --ff-only`). Pasos: winget (Git, Docker Desktop, mkcert) → clon en `C:\NetStock` → WSL (si
+  hay que reiniciar deja un `RunOnce` que apunta a la copia en `C:\NetStock`) → espera a Docker → `.env` desde
+  `.env.example` con secretos al azar, admin que se teclea (valores con comillas simples por la interpolación de
+  Compose), `NODE_ENV=production`, Swagger apagado y `COMPOSE_FILE=docker-compose.yml;docker-compose.local.yml` →
+  `mkcert -install` + certificado para localhost, el nombre de la PC y las IP con puerta de enlace → regla de
+  firewall (TCP 8443, privada/dominio) y oferta de marcar la red como privada → `docker compose up -d --build` →
+  accesos directos en el escritorio (NetStock y el `.crt` para el celular).
+- **`abrir-netstock.bat`** (acceso directo, sin admin): arranca Docker Desktop, renueva el certificado si cambió la
+  IP (`certs/local/ips.txt`), `docker compose up -d`, abre el navegador y muestra la dirección para el celular.
+- **nginx:** el cuerpo del server pasó a `apps/web/nginx-locations.inc` (puerto 80 y `deploy/local/https.conf`, 443).
+  El override publica 443 en la LAN, el 80 solo en `127.0.0.1` (`ports: !override`) y sirve la CA en
+  `/certificado/netstock-ca.crt`. Probado en esta PC: certificado válido por IP, cookie `Secure`, contexto seguro.
+- **Guía:** `docs/INSTALAR-LOCAL.md` (requisitos, instalar, certificado en Android/iPhone, uso diario, importar,
+  actualizar, respaldo con `pg_dump`, problemas).
+- **Sin probar:** el instalador completo en una PC limpia (winget, WSL, reinicio y primer arranque de Docker).
 
 ### ⏳ Pendiente
 
