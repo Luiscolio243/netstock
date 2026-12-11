@@ -29,6 +29,20 @@ if (-not $isAdmin) {
   exit 1
 }
 
+# A click inside the console window (QuickEdit) pauses the script until Esc is pressed: turn it off.
+try {
+  Add-Type -Namespace NetStock -Name ConsoleMode -MemberDefinition @'
+[DllImport("kernel32.dll")] public static extern IntPtr GetStdHandle(int handle);
+[DllImport("kernel32.dll")] public static extern bool GetConsoleMode(IntPtr handle, out uint mode);
+[DllImport("kernel32.dll")] public static extern bool SetConsoleMode(IntPtr handle, uint mode);
+'@
+  $stdin = [NetStock.ConsoleMode]::GetStdHandle(-10)
+  $mode = [uint32]0
+  if ([NetStock.ConsoleMode]::GetConsoleMode($stdin, [ref]$mode)) {
+    [void][NetStock.ConsoleMode]::SetConsoleMode($stdin, (($mode -band (-bnot [uint32]0x40)) -bor [uint32]0x80))
+  }
+} catch { }
+
 Write-Host ''
 Write-Host '============================================================' -ForegroundColor Cyan
 Write-Host '  Instalador de NetStock (copia local para esta PC)' -ForegroundColor Cyan
@@ -95,12 +109,25 @@ $installer = Join-Path $root 'scripts\instalador\instalar-netstock.bat'
 
 # ---------------------------------------------------------------- 3. WSL and restart
 Write-Step 'Subsistema de Windows para Linux (lo usa Docker)'
-Invoke-Native { wsl --status } | Out-Null
-if ($LASTEXITCODE -ne 0) {
-  Write-Info 'Instalando WSL...'
+# "wsl --status" fails when WSL is installed but has no distribution yet (Docker adds its own), so it
+# is not a reliable check: a running Docker engine or "wsl --version" means WSL is there.
+$wslMarker = Join-Path $root '.wsl-install-attempted'
+$wslReady = Test-DockerReady
+if (-not $wslReady) { Invoke-Native { wsl --version } | Out-Null; $wslReady = ($LASTEXITCODE -eq 0) }
+if ($wslReady) {
+  Write-Ok 'Listo'
+} elseif (Test-Path $wslMarker) {
+  # Already installed once and restarted: do not loop through restarts.
+  Remove-Item $wslMarker -Force
+  Write-Warn 'WSL sigue sin responder después de reiniciar. Abre "Terminal (administrador)" y corre: wsl --install --no-distribution'
+  Write-Warn 'Si dice que falta la virtualización, actívala en el BIOS (Virtualization Technology). Luego reinicia y vuelve a abrir el instalador.'
+  exit 1
+} else {
+  Write-Info 'Instalando WSL (tarda unos minutos y no muestra avance)...'
   Invoke-Native { wsl --install --no-distribution } | Out-Null
+  Set-Content -Path $wslMarker -Value (Get-Date -Format s) -Encoding ASCII
   $needsRestart = $true
-} else { Write-Ok 'Listo' }
+}
 
 if ($needsRestart) {
   # Resume automatically after the restart (the copy in C:\NetStock, the USB may be gone).
