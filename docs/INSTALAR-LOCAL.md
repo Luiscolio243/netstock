@@ -104,10 +104,19 @@ cd C:\NetStock; cmd /c "docker compose exec -T db pg_dump -U netstock netstock >
 
 Guarda los respaldos fuera de la PC (USB). Exportar a Excel también sirve como respaldo rápido de la lista.
 
-Para restaurar uno (borra lo que hay ahora y deja la base como estaba en el respaldo):
+Para restaurar uno (borra lo que hay ahora y deja la base como estaba en el respaldo), en PowerShell, uno por uno
+y cambiando `NOMBRE` por el del archivo:
 
 ```powershell
-cd C:\NetStock; docker compose stop api; cmd /c "docker compose exec -T db psql -U netstock -d postgres -c \"DROP DATABASE netstock WITH (FORCE)\" -c \"CREATE DATABASE netstock\""; cmd /c "docker compose exec -T db psql -U netstock -d netstock < respaldos\NOMBRE-DEL-RESPALDO.sql"; docker compose start api
+cd C:\NetStock; docker compose stop api
+```
+
+```powershell
+'DROP DATABASE netstock WITH (FORCE); CREATE DATABASE netstock;' | docker compose exec -T db psql -U netstock -d postgres
+```
+
+```powershell
+cmd /c "docker compose exec -T db psql -q -U netstock -d netstock < respaldos\NOMBRE.sql"; docker compose start api
 ```
 
 ## Si algo falla

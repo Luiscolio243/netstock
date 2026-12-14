@@ -38,6 +38,11 @@ if (-not (Test-Path (Join-Path $root '.env'))) {
   Write-Warn "No encontré NetStock instalado en $root. Para instalarlo usa instalar-netstock.bat."
   exit 1
 }
+# Only a copy made by instalar-netstock.bat (never a developer's checkout, which it would rebuild).
+if ((Get-EnvValue $root 'COMPOSE_FILE') -notmatch 'docker-compose\.local\.yml') {
+  Write-Warn "$root no es una copia local instalada con instalar-netstock.bat: no la actualizo."
+  exit 1
+}
 $httpsPort = Get-EnvValue $root 'HTTPS_PORT' '8443'
 
 function Invoke-Git { & $script:git -c safe.directory=* -C $root @args }
