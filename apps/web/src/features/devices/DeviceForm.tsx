@@ -99,12 +99,19 @@ export function DeviceForm({
     },
   });
 
-  // Users without a branch get the first active one preselected once the list arrives.
+  // The <select> options arrive after the form is built, and until then the browser shows the
+  // first option while the form keeps another value (a Yécora technician saw "Los Mochis").
+  // Put the form's value back on the select once the lists load; users without a branch get the
+  // first active one.
   const branchValue = useWatch({ control, name: 'branchId' });
   useEffect(() => {
-    const first = branches?.find((b) => b.active);
-    if (!branchValue && first) setValue('branchId', first.id);
+    if (!branches) return;
+    setValue('branchId', branchValue || (branches.find((b) => b.active)?.id ?? ''));
   }, [branches, branchValue, setValue]);
+  const modelValue = useWatch({ control, name: 'modelId' });
+  useEffect(() => {
+    if (brands && modelValue) setValue('modelId', modelValue);
+  }, [brands, modelValue, setValue]);
 
   const brand = brands?.find((b) => b.id === brandId);
   const serial = useWatch({ control, name: 'serial' });

@@ -274,6 +274,7 @@ export function DevicesListPage() {
             <li key={d.id}>
               <Link
                 to={`/devices/${d.id}`}
+                state={{ fromList: true }}
                 className="flex items-center justify-between gap-3 bg-slate-900/60 px-4 py-3 hover:bg-slate-800/60"
               >
                 <div className="min-w-0">

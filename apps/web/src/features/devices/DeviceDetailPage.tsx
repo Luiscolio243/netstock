@@ -230,16 +230,16 @@ export function DeviceDetailPage() {
 }
 
 /**
- * Back to the list. Going back in history keeps the list's filters and page; opened from a link or
- * the scanner there is nothing to go back to, so it goes to the list.
+ * Back to the list. Opened from the list, going back keeps its filters and page; opened from the
+ * scanner, a link or after registering a device, it opens the list instead.
  */
 function BackToList() {
   const navigate = useNavigate();
-  const canGoBack = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+  const fromList = (useLocation().state as { fromList?: boolean } | null)?.fromList;
   return (
     <button
       type="button"
-      onClick={() => (canGoBack > 0 ? navigate(-1) : navigate('/devices'))}
+      onClick={() => (fromList ? navigate(-1) : navigate('/devices'))}
       className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-medium text-slate-300 hover:text-white"
     >
       <ChevronLeft className="size-4" aria-hidden /> Equipos
