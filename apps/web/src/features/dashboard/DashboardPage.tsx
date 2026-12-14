@@ -46,15 +46,17 @@ function StatTile({
   icon,
   tone,
   hint,
+  className,
 }: {
   label: string;
   value: number;
   icon: ReactNode;
   tone: string;
   hint?: string;
+  className?: string;
 }) {
   return (
-    <Card className="flex items-start gap-3">
+    <Card className={cn('flex items-start gap-3', className)}>
       <span className={cn('rounded-xl p-2', tone)} aria-hidden>
         {icon}
       </span>
@@ -105,6 +107,7 @@ function Tiles({ stats }: { stats: StatsResponse }) {
         hint="Mes en curso"
         icon={<CalendarPlus className="size-5" />}
         tone="bg-slate-700/60 text-slate-200"
+        className="col-span-2 lg:col-span-1"
       />
     </div>
   );
@@ -164,7 +167,7 @@ export function DashboardPage() {
           })}
         </div>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-          <label className="space-y-1 text-xs text-slate-400">
+          <label className="min-w-0 space-y-1 text-xs text-slate-400">
             Desde
             <Input
               type="date"
@@ -173,7 +176,7 @@ export function DashboardPage() {
               onChange={(e) => update({ from: e.target.value })}
             />
           </label>
-          <label className="space-y-1 text-xs text-slate-400">
+          <label className="min-w-0 space-y-1 text-xs text-slate-400">
             Hasta
             <Input
               type="date"
@@ -182,10 +185,10 @@ export function DashboardPage() {
               onChange={(e) => update({ to: e.target.value })}
             />
           </label>
-          <label className="space-y-1 text-xs text-slate-400">
+          <label className="min-w-0 space-y-1 text-xs text-slate-400">
             Sucursal
             <Select value={filters.branchId} onChange={(e) => update({ branchId: e.target.value })}>
-              <option value="">Todas las sucursales</option>
+              <option value="">Todas</option>
               {branches?.map((b) => (
                 <option key={b.id} value={b.id}>
                   {b.name}
@@ -193,7 +196,7 @@ export function DashboardPage() {
               ))}
             </Select>
           </label>
-          <label className="space-y-1 text-xs text-slate-400">
+          <label className="min-w-0 space-y-1 text-xs text-slate-400">
             Registros por
             <Select
               value={filters.bucket}

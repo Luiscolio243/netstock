@@ -1,5 +1,14 @@
 import { isPlaceholderSerial, type DeviceStatus } from '@netstock/shared';
-import { AlertTriangle, CheckCheck, History, Pencil, RadioTower, ScanLine, Trash2 } from 'lucide-react';
+import {
+  AlertTriangle,
+  CheckCheck,
+  ChevronLeft,
+  History,
+  Pencil,
+  RadioTower,
+  ScanLine,
+  Trash2,
+} from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
@@ -90,6 +99,8 @@ export function DeviceDetailPage() {
           Este serial ya estaba registrado. Revisa su historial y actualiza el estado si cambió.
         </div>
       )}
+
+      <BackToList />
 
       <div className="flex items-start justify-between gap-3">
         <div className="min-w-0">
@@ -215,5 +226,23 @@ export function DeviceDetailPage() {
         </Button>
       )}
     </div>
+  );
+}
+
+/**
+ * Back to the list. Going back in history keeps the list's filters and page; opened from a link or
+ * the scanner there is nothing to go back to, so it goes to the list.
+ */
+function BackToList() {
+  const navigate = useNavigate();
+  const canGoBack = (window.history.state as { idx?: number } | null)?.idx ?? 0;
+  return (
+    <button
+      type="button"
+      onClick={() => (canGoBack > 0 ? navigate(-1) : navigate('/devices'))}
+      className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-medium text-slate-300 hover:text-white"
+    >
+      <ChevronLeft className="size-4" aria-hidden /> Equipos
+    </button>
   );
 }

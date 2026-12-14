@@ -73,7 +73,12 @@ export function Layout() {
         </div>
       )}
       <ScrollRestoration />
-      <main className={cn('mx-auto w-full flex-1 px-4 pt-4 pb-24 sm:pb-8', wide ? 'max-w-6xl' : 'max-w-3xl')}>
+      <main
+        className={cn(
+          'mx-auto w-full flex-1 px-4 pt-4 pb-[calc(6rem+env(safe-area-inset-bottom))] sm:pb-8',
+          wide ? 'max-w-6xl' : 'max-w-3xl',
+        )}
+      >
         <Outlet />
       </main>
 

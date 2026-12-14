@@ -187,55 +187,51 @@ export function DevicesListPage() {
           </div>
         )}
         <div className="grid grid-cols-2 gap-2">
-          <Select
-            aria-label="Filtrar por estado"
-            value={filters.status}
-            onChange={(e) => setFilter('status', e.target.value)}
-          >
-            <option value="">Todos los estados</option>
-            {DEVICE_STATUSES.map((s) => (
-              <option key={s} value={s}>
-                {STATUS_LABELS[s]}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Filtrar por marca"
-            value={filters.brandId}
-            onChange={(e) => setFilter('brandId', e.target.value)}
-          >
-            <option value="">Todas las marcas</option>
-            {brands?.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Filtrar por origen"
-            value={filters.source}
-            onChange={(e) => setFilter('source', e.target.value)}
-          >
-            <option value="">Todos los orígenes</option>
-            {CAPTURE_SOURCES.map((s) => (
-              <option key={s} value={s}>
-                {SOURCE_LABELS[s]}
-              </option>
-            ))}
-          </Select>
-          <Select
-            aria-label="Filtrar por sucursal"
-            value={filters.branchId}
-            onChange={(e) => setFilter('branchId', e.target.value)}
-          >
-            <option value="">Todas las sucursales</option>
-            {branches?.map((b) => (
-              <option key={b.id} value={b.id}>
-                {b.name}
-              </option>
-            ))}
-          </Select>
-          <label className="space-y-1 text-xs text-slate-400">
+          <label className="min-w-0 space-y-1 text-xs text-slate-400">
+            Estado
+            <Select value={filters.status} onChange={(e) => setFilter('status', e.target.value)}>
+              <option value="">Todos</option>
+              {DEVICE_STATUSES.map((s) => (
+                <option key={s} value={s}>
+                  {STATUS_LABELS[s]}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="min-w-0 space-y-1 text-xs text-slate-400">
+            Marca
+            <Select value={filters.brandId} onChange={(e) => setFilter('brandId', e.target.value)}>
+              <option value="">Todas</option>
+              {brands?.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="min-w-0 space-y-1 text-xs text-slate-400">
+            Origen
+            <Select value={filters.source} onChange={(e) => setFilter('source', e.target.value)}>
+              <option value="">Todos</option>
+              {CAPTURE_SOURCES.map((s) => (
+                <option key={s} value={s}>
+                  {SOURCE_LABELS[s]}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="min-w-0 space-y-1 text-xs text-slate-400">
+            Sucursal
+            <Select value={filters.branchId} onChange={(e) => setFilter('branchId', e.target.value)}>
+              <option value="">Todas</option>
+              {branches?.map((b) => (
+                <option key={b.id} value={b.id}>
+                  {b.name}
+                </option>
+              ))}
+            </Select>
+          </label>
+          <label className="min-w-0 space-y-1 text-xs text-slate-400">
             Desde
             <Input
               type="date"
@@ -244,7 +240,7 @@ export function DevicesListPage() {
               onChange={(e) => setFilter('from', e.target.value)}
             />
           </label>
-          <label className="space-y-1 text-xs text-slate-400">
+          <label className="min-w-0 space-y-1 text-xs text-slate-400">
             Hasta
             <Input
               type="date"

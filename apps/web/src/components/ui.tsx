@@ -57,15 +57,28 @@ const fieldBorder = (invalid?: boolean, warn?: boolean) =>
   invalid ? 'border-red-500' : warn ? 'border-amber-400 bg-amber-400/10' : 'border-slate-700';
 
 const fieldBase =
-  'w-full rounded-xl border bg-slate-900 px-3.5 py-2.5 text-slate-100 placeholder:text-slate-500 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-400/30';
+  'w-full min-w-0 rounded-xl border bg-slate-900 px-3.5 py-2.5 text-slate-100 placeholder:text-slate-500 outline-none transition focus:border-brand-400 focus:ring-2 focus:ring-brand-400/30';
 
 export const Input = forwardRef<
   HTMLInputElement,
   InputHTMLAttributes<HTMLInputElement> & { invalid?: boolean; warn?: boolean }
 >(({ className, invalid, warn, ...props }, ref) => (
-  <input ref={ref} className={cn(fieldBase, fieldBorder(invalid, warn), className)} {...props} />
+  <input
+    ref={ref}
+    className={cn(fieldBase, fieldBorder(invalid, warn), isDateType(props.type) && dateField, className)}
+    {...props}
+  />
 ));
 Input.displayName = 'Input';
+
+const isDateType = (type?: string) => type === 'date' || type === 'datetime-local' || type === 'time';
+
+/**
+ * iOS Safari sizes date inputs by their content: empty ones collapse and filled ones overflow a
+ * grid column. Plain appearance, a fixed minimum height and left-aligned text keep them in line.
+ */
+const dateField =
+  'block min-h-11 appearance-none text-left [&::-webkit-date-and-time-value]:text-left [&::-webkit-date-and-time-value]:min-h-[1.5em]';
 
 export const Select = forwardRef<
   HTMLSelectElement,
