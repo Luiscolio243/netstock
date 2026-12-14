@@ -69,7 +69,7 @@ apps/web         React 19 + Vite 8 + Tailwind 4 + TanStack Query, PWA (vite-plug
   src/features/dashboard  Panel (solo ADMIN): tarjetas y gráficas con Recharts
   src/features/admin    usuarios, catálogo, sucursales, API keys del agente, importar Excel, guía y botones de Captura LHG
 packages/shared  enums, etiquetas en español, schemas zod, helpers de identificadores
-scripts/         dev-certs.ps1 (HTTPS local con mkcert) · instalador/ (copia local en Windows: instalar y abrir)
+scripts/         dev-certs.ps1 (HTTPS local con mkcert) · instalador/ (copia local en Windows: instalar, abrir y actualizar)
 deploy/local/    https.conf de nginx para la copia local (lo monta docker-compose.local.yml)
 agent/           agente MikroTik en Python (netstock_agent/, tests/, config.example.yaml, iniciar.bat)
 docs/            DEVELOPMENT.md (dev, tests, celular), DEPLOY.md (Neon + Render + Vercel), INSTALAR-LOCAL.md, screenshots/
@@ -269,6 +269,11 @@ winget, abrir una terminal nueva.
   `mkcert -install` + certificado para localhost, el nombre de la PC y las IP con puerta de enlace → regla de
   firewall (TCP 8443, privada/dominio) y oferta de marcar la red como privada → `docker compose up -d --build` →
   accesos directos en el escritorio (NetStock y el `.crt` para el celular).
+- **`actualizar-netstock.bat`** (acceso directo "Actualizar NetStock", sin admin; también corre desde una USB y
+  actualiza `C:\NetStock`): `git fetch` → si hay versión nueva, `pg_dump` a `respaldos/` (últimos 10, con `cmd /c`
+  para no re-codificar bytes) → `git pull --ff-only` → `docker compose up -d --build`; si la construcción falla,
+  `git reset --hard` a la versión anterior y la vuelve a levantar. El `.bat` va en un bloque `( … )` porque `git pull`
+  lo reemplaza mientras corre.
 - **`abrir-netstock.bat`** (acceso directo, sin admin): arranca Docker Desktop, renueva el certificado si cambió la
   IP (`certs/local/ips.txt`), `docker compose up -d`, abre el navegador y muestra la dirección para el celular.
 - **nginx:** el cuerpo del server pasó a `apps/web/nginx-locations.inc` (puerto 80 y `deploy/local/https.conf`, 443).

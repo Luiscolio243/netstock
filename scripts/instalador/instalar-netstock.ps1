@@ -264,8 +264,14 @@ $link.WorkingDirectory = $root
 $link.IconLocation = "$env:SystemRoot\System32\shell32.dll,13"
 $link.Description = 'Abre NetStock y muestra la dirección para el celular'
 $link.Save()
+$update = $shell.CreateShortcut((Join-Path $desktop 'Actualizar NetStock.lnk'))
+$update.TargetPath = Join-Path $root 'scripts\instalador\actualizar-netstock.bat'
+$update.WorkingDirectory = $root
+$update.IconLocation = "$env:SystemRoot\System32\shell32.dll,238"
+$update.Description = 'Respalda los datos y descarga la última versión de NetStock'
+$update.Save()
 Copy-Item (Join-Path $root 'certs\public\netstock-ca.crt') (Join-Path $desktop 'NetStock-certificado-celular.crt') -Force
-Write-Ok 'NetStock (abre el sistema) y NetStock-certificado-celular.crt (para instalar en el celular)'
+Write-Ok 'NetStock (abre el sistema), Actualizar NetStock y NetStock-certificado-celular.crt (para el celular)'
 
 # ---------------------------------------------------------------- Done
 Write-Host ''

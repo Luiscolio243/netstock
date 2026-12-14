@@ -45,3 +45,4 @@ apps/web/certs/
 # Local Claude Code preview config
 .claude/
 .wsl-install-attempted
+/respaldos/

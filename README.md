@@ -251,7 +251,8 @@ Despliegue gratuito paso a paso: [docs/DEPLOY.md](docs/DEPLOY.md).
 (winget), descarga el proyecto en `C:\NetStock`, genera `.env` con secretos al azar, crea una autoridad
 certificadora local y el certificado para las IP de la PC, abre el puerto en el firewall (solo redes privadas) y
 arranca el stack con `docker-compose.local.yml`: HTTPS en el puerto 8443 para los celulares (la cámara lo exige) y
-HTTP solo en `127.0.0.1`. El acceso directo **NetStock** renueva el certificado si la PC cambió de IP. Guía para el
+HTTP solo en `127.0.0.1`. El acceso directo **NetStock** renueva el certificado si la PC cambió de IP y **Actualizar
+NetStock** respalda la base, descarga la última versión y la reconstruye (si falla, regresa a la anterior). Guía para el
 encargado, con los pasos para instalar el certificado en Android y iPhone: [docs/INSTALAR-LOCAL.md](docs/INSTALAR-LOCAL.md).
 
 ## Estructura

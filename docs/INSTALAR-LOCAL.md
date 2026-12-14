@@ -80,19 +80,35 @@ Se pasa el estado actual de cada equipo; el historial completo y las fotos no.
 
 ## 5. Actualizar a una versión nueva
 
-Doble clic en `C:\NetStock\scripts\instalador\instalar-netstock.bat`. Descarga la última versión y la vuelve a
-construir. Los datos, el administrador y el certificado se conservan.
+Doble clic en el acceso directo **Actualizar NetStock** del escritorio (no pide administrador). Hace esto:
+
+1. Arranca Docker y revisa en GitHub si hay una versión nueva. Si no la hay, solo dice "Ya tienes la última versión".
+2. **Respalda la base de datos** en `C:\NetStock\respaldos` (guarda los últimos 10) antes de tocar nada.
+3. Descarga la versión nueva y la vuelve a construir (tarda unos minutos). Los cambios a la base se aplican solos.
+4. Si la versión nueva no se puede construir, **regresa sola a la anterior** para que el taller siga trabajando.
+
+Los datos, los usuarios y el certificado del celular se conservan. Después, en el celular cierra NetStock y vuelve a
+abrirlo.
+
+Si el acceso directo todavía no existe (instalaciones anteriores a dic-2026), copia a una USB
+`actualizar-netstock.bat`, `actualizar-netstock.ps1` y `netstock-comun.ps1` de `scripts\instalador` y dale doble
+clic a `actualizar-netstock.bat` desde la USB: actualiza `C:\NetStock` y deja el acceso directo en el escritorio.
 
 ## 6. Respaldo
 
-Los datos viven en Docker, en esa PC. Para sacar una copia de la base, en PowerShell:
+Cada actualización deja un respaldo en `C:\NetStock\respaldos`. Para sacar uno a mano, en PowerShell:
 
 ```powershell
 cd C:\NetStock; cmd /c "docker compose exec -T db pg_dump -U netstock netstock > respaldo-netstock.sql"
 ```
 
-Guarda el archivo `respaldo-netstock.sql` fuera de la PC (USB). Exportar a Excel también sirve como respaldo
-rápido de la lista.
+Guarda los respaldos fuera de la PC (USB). Exportar a Excel también sirve como respaldo rápido de la lista.
+
+Para restaurar uno (borra lo que hay ahora y deja la base como estaba en el respaldo):
+
+```powershell
+cd C:\NetStock; docker compose stop api; cmd /c "docker compose exec -T db psql -U netstock -d postgres -c \"DROP DATABASE netstock WITH (FORCE)\" -c \"CREATE DATABASE netstock\""; cmd /c "docker compose exec -T db psql -U netstock -d netstock < respaldos\NOMBRE-DEL-RESPALDO.sql"; docker compose start api
+```
 
 ## Si algo falla
 
