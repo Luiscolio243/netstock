@@ -3,6 +3,7 @@ import type { CreateUserInput, UpdateUserInput, UserDto } from '@netstock/shared
 import { AuthService } from '../auth/auth.service.js';
 import type { AuthUser } from '../auth/auth.types.js';
 import { hashPassword } from '../auth/password.js';
+import { assertUnused } from '../common/in-use.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 import { toUserDto } from './user.mapper.js';
 
@@ -14,7 +15,10 @@ export class UsersService {
   ) {}
 
   async findAll(): Promise<UserDto[]> {
-    const users = await this.prisma.user.findMany({ include: { branch: true }, orderBy: { name: 'asc' } });
+    const users = await this.prisma.user.findMany({
+      include: { branch: true, _count: { select: { devices: true, events: true } } },
+      orderBy: { name: 'asc' },
+    });
     return users.map(toUserDto);
   }
 
@@ -59,6 +63,21 @@ export class UsersService {
     // A new password or a deactivation must end every open session of that user.
     if (input.password || input.active === false) await this.auth.revokeAllSessions(id);
     return toUserDto(updated);
+  }
+
+  /**
+   * Only an account created by mistake: once it registered devices or appears in a history the
+   * name must stay, so it is deactivated instead. Its sessions go with it (cascade).
+   */
+  async remove(id: string, actor: AuthUser): Promise<void> {
+    if (id === actor.id) throw new BadRequestException('No puedes borrar tu propia cuenta');
+    const user = await this.prisma.user.findUnique({
+      where: { id },
+      include: { _count: { select: { devices: true, events: true } } },
+    });
+    if (!user) throw new NotFoundException('Usuario no encontrado');
+    assertUnused(user._count, 'El usuario', 'desactívalo para que el historial conserve su nombre');
+    await this.prisma.user.delete({ where: { id } });
   }
 
   private async defaultBranchId(): Promise<string | null> {

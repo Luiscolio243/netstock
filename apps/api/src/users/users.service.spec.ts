@@ -22,7 +22,7 @@ const dbUser = (overrides: Record<string, unknown> = {}) => ({
 
 describe('UsersService', () => {
   const prisma = {
-    user: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn() },
+    user: { findMany: vi.fn(), findUnique: vi.fn(), create: vi.fn(), update: vi.fn(), delete: vi.fn() },
     branch: { findFirst: vi.fn().mockResolvedValue({ id: 'b1' }) },
   };
   const auth = { revokeAllSessions: vi.fn() };
@@ -72,5 +72,32 @@ describe('UsersService', () => {
       BadRequestException,
     );
     expect(prisma.user.update).not.toHaveBeenCalled();
+  });
+
+  it('deletes an account created by mistake, with no devices and no history', async () => {
+    prisma.user.findUnique.mockResolvedValue(dbUser({ _count: { devices: 0, events: 0 } }));
+
+    await service.remove('tech', admin);
+
+    expect(prisma.user.delete).toHaveBeenCalledWith({ where: { id: 'tech' } });
+  });
+
+  it('keeps an account that registered devices or appears in a history (409 IN_USE)', async () => {
+    prisma.user.findUnique.mockResolvedValue(dbUser({ _count: { devices: 3, events: 5 } }));
+
+    const error = await service.remove('tech', admin).catch((e: unknown) => e);
+
+    expect(error).toBeInstanceOf(ConflictException);
+    expect((error as ConflictException).getResponse()).toMatchObject({
+      code: 'IN_USE',
+      message:
+        'El usuario tiene 3 equipos y 5 movimientos en el historial: desactívalo para que el historial conserve su nombre',
+    });
+    expect(prisma.user.delete).not.toHaveBeenCalled();
+  });
+
+  it('does not let an admin delete their own account', async () => {
+    await expect(service.remove('admin', admin)).rejects.toBeInstanceOf(BadRequestException);
+    expect(prisma.user.delete).not.toHaveBeenCalled();
   });
 });

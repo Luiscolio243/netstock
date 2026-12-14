@@ -12,6 +12,19 @@ export interface UserDto {
   branch?: BranchDto | null;
   lastLoginAt: string | null;
   createdAt: string;
+  /** Admin list only: records that keep this user from being deleted. */
+  usage?: UsageDto;
+}
+
+/**
+ * How many records still point at a branch, user, brand or model. It can be deleted only when
+ * every count is 0; otherwise it is deactivated so the history keeps its names.
+ */
+export interface UsageDto {
+  devices: number;
+  users?: number;
+  agentKeys?: number;
+  events?: number;
 }
 
 export interface BranchDto {
@@ -19,6 +32,7 @@ export interface BranchDto {
   name: string;
   code: string;
   active: boolean;
+  usage?: UsageDto;
 }
 
 export interface DeviceModelDto {
@@ -28,6 +42,8 @@ export interface DeviceModelDto {
   type: DeviceType;
   aliases: string[];
   active: boolean;
+  /** Only when an admin lists the catalog to manage it. */
+  usage?: UsageDto;
 }
 
 export interface BrandDto {
@@ -36,6 +52,8 @@ export interface BrandDto {
   serialPattern: string | null;
   active: boolean;
   models: DeviceModelDto[];
+  /** Only when an admin lists the catalog to manage it: devices of all its models. */
+  usage?: UsageDto;
 }
 
 export interface DeviceEventDto {

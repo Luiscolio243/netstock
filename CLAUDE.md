@@ -276,7 +276,24 @@ winget, abrir una terminal nueva.
   `/certificado/netstock-ca.crt`. Probado en esta PC: certificado válido por IP, cookie `Secure`, contexto seguro.
 - **Guía:** `docs/INSTALAR-LOCAL.md` (requisitos, instalar, certificado en Android/iPhone, uso diario, importar,
   actualizar, respaldo con `pg_dump`, problemas).
-- **Sin probar:** el instalador completo en una PC limpia (winget, WSL, reinicio y primer arranque de Docker).
+- **Probado en la PC del encargado (dic-2026):** `wsl --install` falló con "Error catastrófico" y `wsl.exe` mostraba
+  un "presione una tecla" invisible; ahora se activan las funciones con `dism`, se instala `Microsoft.WSL` con winget
+  y WSL se detecta por `C:\Program Files\WSL` (marcador `.wsl-install-attempted` para no reiniciar en bucle). La
+  consola desactiva QuickEdit (un clic pausaba el instalador).
+
+### ✅ Borrar registros sin uso y ajustes para celular (terminado)
+
+- **Borrar (solo ADMIN):** `DELETE /api/branches/:id`, `/api/users/:id`, `/api/catalog/brands/:id` (con sus modelos)
+  y `/api/catalog/models/:id`. Solo si nada los usa; si no, 409 `IN_USE` con el mensaje "La sucursal tiene 54 equipos
+  y 2 usuarios: desactívala…" (`assertUnused` + `describeUsage` en shared). Un usuario con equipos o movimientos en
+  el historial no se borra (el historial conserva su nombre) y el admin no puede borrarse a sí mismo.
+- Las listas de admin traen `usage` (conteos): la web muestra "54 equipos y 2 usuarios" o "Sin uso" y el botón
+  Borrar (con confirmación) solo cuando no hay uso.
+- **Celular:** fechas sin desbordarse en iOS, filtros con etiqueta arriba y "Todos", "← Equipos" en el detalle
+  (regresa con filtros si vino de la lista), última tarjeta del Panel a todo el ancho y espacio para la barra del
+  iPhone. **Bug corregido:** el `<select>` de sucursal (y el de modelo al editar) mostraba la primera opción mientras
+  el formulario guardaba otra; ahora se reaplica el valor cuando llegan las opciones.
+- **Tests:** shared 31, api 134 + 40 e2e, web 14, agente 44 (pytest).
 
 ### ⏳ Pendiente
 

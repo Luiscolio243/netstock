@@ -364,3 +364,93 @@ describe('Session and hardening', () => {
     expect(res.headers['access-control-allow-origin']).toBeUndefined();
   });
 });
+
+describe('Deleting records created by mistake (Admin)', () => {
+  it('lists how much each branch is used', async () => {
+    const res = await http().get('/api/branches').set(as('admin')).expect(200);
+    const lmm = (res.body as { code: string; usage: { devices: number; users: number } }[]).find(
+      (b) => b.code === 'LMM',
+    );
+    expect(lmm?.usage.users).toBeGreaterThan(0);
+    expect(lmm?.usage.devices).toBeGreaterThan(0);
+  });
+
+  it('deletes an empty branch but refuses one with devices or users', async () => {
+    const empty = await http()
+      .post('/api/branches')
+      .set(as('admin'))
+      .send({ name: 'Por error', code: 'ERR' })
+      .expect(201);
+    await http().delete(`/api/branches/${empty.body.id}`).set(as('admin')).expect(204);
+    await http().delete(`/api/branches/${empty.body.id}`).set(as('admin')).expect(404);
+
+    const lmm = await prisma.branch.findUniqueOrThrow({ where: { code: 'LMM' } });
+    const res = await http().delete(`/api/branches/${lmm.id}`).set(as('admin')).expect(409);
+    expect(res.body.code).toBe('IN_USE');
+    expect(res.body.message).toMatch(/^La sucursal tiene \d+ equipos? y \d+ usuarios?/);
+  });
+
+  it('deletes an unused account, keeps one with history and never the admin itself', async () => {
+    const created = await http()
+      .post('/api/users')
+      .set(as('admin'))
+      .send({ username: 'porerror', name: 'Por error', password: 'secreta-123', role: 'TECHNICIAN' })
+      .expect(201);
+    const list = await http().get('/api/users').set(as('admin')).expect(200);
+    expect(
+      (list.body as { id: string; usage: unknown }[]).find((u) => u.id === created.body.id)?.usage,
+    ).toEqual({ devices: 0, events: 0 });
+    await http().delete(`/api/users/${created.body.id}`).set(as('admin')).expect(204);
+
+    const tech = await prisma.user.findUniqueOrThrow({ where: { username: 'tecnico' } });
+    const res = await http().delete(`/api/users/${tech.id}`).set(as('admin')).expect(409);
+    expect(res.body.code).toBe('IN_USE');
+
+    const admin = await prisma.user.findUniqueOrThrow({ where: { username: 'admin' } });
+    await http().delete(`/api/users/${admin.id}`).set(as('admin')).expect(400);
+  });
+
+  it('deletes a brand with its unused models, but not a model or brand with devices', async () => {
+    const brand = await http()
+      .post('/api/catalog/brands')
+      .set(as('admin'))
+      .send({ name: 'Huawei' })
+      .expect(201);
+    const model = await http()
+      .post('/api/catalog/models')
+      .set(as('admin'))
+      .send({ brandId: brand.body.id, name: 'HG8245', type: 'ONU' })
+      .expect(201);
+    const spare = await http()
+      .post('/api/catalog/models')
+      .set(as('admin'))
+      .send({ brandId: brand.body.id, name: 'HG8310', type: 'ONU' })
+      .expect(201);
+
+    await http().delete(`/api/catalog/models/${spare.body.id}`).set(as('admin')).expect(204);
+    await http().delete(`/api/catalog/brands/${brand.body.id}`).set(as('admin')).expect(204);
+    expect(await prisma.deviceModel.findUnique({ where: { id: model.body.id } })).toBeNull();
+
+    const inUse = await http().delete(`/api/catalog/models/${ids.lhg}`).set(as('admin')).expect(409);
+    expect(inUse.body.message).toMatch(/^El modelo tiene \d+ equipos?/);
+    const mikrotik = await prisma.brand.findUniqueOrThrow({ where: { name: 'MikroTik' } });
+    await http().delete(`/api/catalog/brands/${mikrotik.id}`).set(as('admin')).expect(409);
+
+    const catalog = await http().get('/api/catalog/brands?includeInactive=true').set(as('admin')).expect(200);
+    const lhg = (catalog.body as { models: { id: string; usage: { devices: number } }[] }[])
+      .flatMap((b) => b.models)
+      .find((m) => m.id === ids.lhg);
+    expect(lhg?.usage.devices).toBeGreaterThan(0);
+  });
+
+  it.each([
+    '/api/branches/any-id',
+    '/api/users/any-id',
+    '/api/catalog/brands/any-id',
+    '/api/catalog/models/any-id',
+  ])('only an admin can delete: DELETE %s', async (path) => {
+    await http().delete(path).set(as('tech')).expect(403);
+    const res = await http().delete(path).set(as('viewer')).expect(403);
+    expect(res.body.code).toBe('READ_ONLY');
+  });
+});

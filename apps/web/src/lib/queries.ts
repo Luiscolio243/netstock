@@ -100,6 +100,14 @@ export function useCatalogMutations() {
         api<DeviceModelDto>(`/catalog/models/${id}`, { method: 'PATCH', body }),
       onSuccess: invalidate,
     }),
+    removeBrand: useMutation({
+      mutationFn: (id: string) => api<void>(`/catalog/brands/${id}`, { method: 'DELETE' }),
+      onSuccess: invalidate,
+    }),
+    removeModel: useMutation({
+      mutationFn: (id: string) => api<void>(`/catalog/models/${id}`, { method: 'DELETE' }),
+      onSuccess: invalidate,
+    }),
   };
 }
 
@@ -118,6 +126,10 @@ export function useBranchMutations() {
     update: useMutation({
       mutationFn: ({ id, ...body }: UpdateBranchInput & { id: string }) =>
         api<BranchDto>(`/branches/${id}`, { method: 'PATCH', body }),
+      onSuccess: invalidate,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => api<void>(`/branches/${id}`, { method: 'DELETE' }),
       onSuccess: invalidate,
     }),
   };
@@ -153,6 +165,10 @@ export function useUserMutations() {
     update: useMutation({
       mutationFn: ({ id, ...body }: UpdateUserInput & { id: string }) =>
         api<UserDto>(`/users/${id}`, { method: 'PATCH', body }),
+      onSuccess: invalidate,
+    }),
+    remove: useMutation({
+      mutationFn: (id: string) => api<void>(`/users/${id}`, { method: 'DELETE' }),
       onSuccess: invalidate,
     }),
   };

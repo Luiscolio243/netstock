@@ -1,4 +1,4 @@
-import { ConflictException, Injectable } from '@nestjs/common';
+import { ConflictException, Injectable, NotFoundException } from '@nestjs/common';
 import type {
   BrandDto,
   CreateBrandInput,
@@ -7,6 +7,7 @@ import type {
   UpdateBrandInput,
   UpdateModelInput,
 } from '@netstock/shared';
+import { assertUnused } from '../common/in-use.js';
 import { PrismaService } from '../prisma/prisma.service.js';
 
 const modelSelect = { id: true, brandId: true, name: true, type: true, aliases: true, active: true } as const;
@@ -20,12 +21,33 @@ const brandSelect = { id: true, name: true, serialPattern: true, active: true } 
 export class CatalogService {
   constructor(private readonly prisma: PrismaService) {}
 
+  /** includeInactive is the admin's view: it also says how many devices use each brand and model. */
   async findBrands(includeInactive: boolean): Promise<BrandDto[]> {
-    const where = includeInactive ? {} : { active: true };
-    return this.prisma.brand.findMany({
-      where,
-      select: { ...brandSelect, models: { where, select: modelSelect, orderBy: { name: 'asc' } } },
+    if (!includeInactive) {
+      const where = { active: true };
+      return this.prisma.brand.findMany({
+        where,
+        select: { ...brandSelect, models: { where, select: modelSelect, orderBy: { name: 'asc' } } },
+        orderBy: { name: 'asc' },
+      });
+    }
+    const brands = await this.prisma.brand.findMany({
+      select: {
+        ...brandSelect,
+        models: {
+          select: { ...modelSelect, _count: { select: { devices: true } } },
+          orderBy: { name: 'asc' },
+        },
+      },
       orderBy: { name: 'asc' },
+    });
+    return brands.map(({ models, ...brand }) => {
+      const withUsage = models.map(({ _count, ...model }) => ({
+        ...model,
+        usage: { devices: _count.devices },
+      }));
+      const devices = withUsage.reduce((sum, model) => sum + model.usage.devices, 0);
+      return { ...brand, models: withUsage, usage: { devices } };
     });
   }
 
@@ -55,6 +77,29 @@ export class CatalogService {
       await this.assertModelNameFree(current.brandId, input.name, id);
     }
     return this.prisma.deviceModel.update({ where: { id }, data: input, select: modelSelect });
+  }
+
+  /** Only a brand created by mistake: its models go with it, but none may have devices. */
+  async removeBrand(id: string): Promise<void> {
+    const brand = await this.prisma.brand.findUnique({ where: { id }, select: { id: true } });
+    if (!brand) throw new NotFoundException('Marca no encontrada');
+    const devices = await this.prisma.device.count({ where: { model: { brandId: id } } });
+    assertUnused({ devices }, 'La marca', 'desactívala en lugar de borrarla');
+    await this.prisma.$transaction([
+      this.prisma.deviceModel.deleteMany({ where: { brandId: id } }),
+      this.prisma.brand.delete({ where: { id } }),
+    ]);
+  }
+
+  /** Only a model created by mistake: with devices it is deactivated instead. */
+  async removeModel(id: string): Promise<void> {
+    const model = await this.prisma.deviceModel.findUnique({
+      where: { id },
+      select: { _count: { select: { devices: true } } },
+    });
+    if (!model) throw new NotFoundException('Modelo no encontrado');
+    assertUnused(model._count, 'El modelo', 'desactívalo en lugar de borrarlo');
+    await this.prisma.deviceModel.delete({ where: { id } });
   }
 
   private async assertBrandNameFree(name: string, exceptId?: string) {

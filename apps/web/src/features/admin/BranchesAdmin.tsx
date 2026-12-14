@@ -4,10 +4,11 @@ import { toast } from 'sonner';
 import { Button, Card, Input, Spinner } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { useBranchMutations, useBranches } from '../../lib/queries';
+import { DeleteButton, UsageNote } from './DeleteButton';
 
 export function BranchesAdmin() {
   const { data: branches, isLoading } = useBranches();
-  const { create, update } = useBranchMutations();
+  const { create, update, remove } = useBranchMutations();
   const [name, setName] = useState('');
   const [code, setCode] = useState('');
 
@@ -31,21 +32,32 @@ export function BranchesAdmin() {
       ) : (
         <ul className="divide-y divide-slate-800">
           {branches?.map((b) => (
-            <li key={b.id} className="flex items-center justify-between py-2.5">
-              <span className={b.active ? '' : 'text-slate-500 line-through'}>
-                {b.name} <span className="font-mono text-xs text-slate-400">{b.code}</span>
+            <li key={b.id} className="flex items-center justify-between gap-2 py-2.5">
+              <span className="min-w-0">
+                <span className={b.active ? '' : 'text-slate-500 line-through'}>
+                  {b.name} <span className="font-mono text-xs text-slate-400">{b.code}</span>
+                </span>
+                <UsageNote usage={b.usage} className="block" />
               </span>
-              <Button
-                variant="ghost"
-                className="min-h-8 px-2 text-xs"
-                onClick={() =>
-                  void update
-                    .mutateAsync({ id: b.id, active: !b.active })
-                    .catch((err: unknown) => toast.error(err instanceof ApiError ? err.message : 'Error'))
-                }
-              >
-                {b.active ? 'Desactivar' : 'Activar'}
-              </Button>
+              <span className="flex shrink-0 items-center gap-1">
+                <DeleteButton
+                  usage={b.usage}
+                  question={`¿Borrar la sucursal ${b.name}?`}
+                  done={`Sucursal ${b.name} borrada`}
+                  onDelete={() => remove.mutateAsync(b.id)}
+                />
+                <Button
+                  variant="ghost"
+                  className="min-h-8 px-2 text-xs"
+                  onClick={() =>
+                    void update
+                      .mutateAsync({ id: b.id, active: !b.active })
+                      .catch((err: unknown) => toast.error(err instanceof ApiError ? err.message : 'Error'))
+                  }
+                >
+                  {b.active ? 'Desactivar' : 'Activar'}
+                </Button>
+              </span>
             </li>
           ))}
         </ul>

@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post, Query } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiQuery, ApiTags } from '@nestjs/swagger';
 import {
   createBrandSchema,
@@ -51,6 +51,13 @@ export class CatalogController {
   }
 
   @Roles('ADMIN')
+  @Delete('brands/:id')
+  @HttpCode(204)
+  removeBrand(@Param('id') id: string): Promise<void> {
+    return this.catalog.removeBrand(id);
+  }
+
+  @Roles('ADMIN')
   @Post('models')
   @ApiZodBody(createModelSchema)
   createModel(@Body(zod(createModelSchema)) body: CreateModelInput): Promise<DeviceModelDto> {
@@ -65,5 +72,12 @@ export class CatalogController {
     @Body(zod(updateModelSchema)) body: UpdateModelInput,
   ): Promise<DeviceModelDto> {
     return this.catalog.updateModel(id, body);
+  }
+
+  @Roles('ADMIN')
+  @Delete('models/:id')
+  @HttpCode(204)
+  removeModel(@Param('id') id: string): Promise<void> {
+    return this.catalog.removeModel(id);
   }
 }

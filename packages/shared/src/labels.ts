@@ -37,3 +37,22 @@ export const EVENT_LABELS: Record<EventType, string> = {
   UPDATED: 'Datos actualizados',
   RESCANNED: 'Revisado de nuevo',
 };
+
+/** "54 equipos y 2 usuarios": what keeps a record from being deleted, or null when nothing does. */
+export function describeUsage(usage: {
+  devices: number;
+  users?: number;
+  agentKeys?: number;
+  events?: number;
+}): string | null {
+  const parts: string[] = [];
+  const add = (count: number | undefined, one: string, many: string) => {
+    if (count) parts.push(`${count} ${count === 1 ? one : many}`);
+  };
+  add(usage.devices, 'equipo', 'equipos');
+  add(usage.users, 'usuario', 'usuarios');
+  add(usage.agentKeys, 'API key del agente', 'API keys del agente');
+  add(usage.events, 'movimiento en el historial', 'movimientos en el historial');
+  if (parts.length === 0) return null;
+  return parts.length === 1 ? parts[0]! : `${parts.slice(0, -1).join(', ')} y ${parts.at(-1)}`;
+}

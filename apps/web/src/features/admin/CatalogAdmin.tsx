@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import { Button, Card, Field, Input, Select, Spinner } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { useBrands, useCatalogMutations } from '../../lib/queries';
+import { DeleteButton, UsageNote } from './DeleteButton';
 
 const errorMessage = (err: unknown) => (err instanceof ApiError ? err.message : 'Ocurrió un error');
 
@@ -69,7 +70,7 @@ function NewModelForm({ brand }: { brand: BrandDto }) {
 }
 
 function BrandCard({ brand }: { brand: BrandDto }) {
-  const { updateBrand, updateModel } = useCatalogMutations();
+  const { updateBrand, updateModel, removeBrand, removeModel } = useCatalogMutations();
   const [open, setOpen] = useState(false);
 
   const toggle = async (fn: () => Promise<unknown>, ok: string) => {
@@ -91,7 +92,10 @@ function BrandCard({ brand }: { brand: BrandDto }) {
       >
         <span className={brand.active ? 'font-medium' : 'font-medium text-slate-500 line-through'}>
           {brand.name}{' '}
-          <span className="text-xs font-normal text-slate-400">({brand.models.length} modelos)</span>
+          <span className="text-xs font-normal text-slate-400">
+            ({brand.models.length} {brand.models.length === 1 ? 'modelo' : 'modelos'}
+            {brand.usage && ` · ${brand.usage.devices} ${brand.usage.devices === 1 ? 'equipo' : 'equipos'}`})
+          </span>
         </span>
         <ChevronDown className={`size-4 transition ${open ? 'rotate-180' : ''}`} aria-hidden />
       </button>
@@ -101,7 +105,8 @@ function BrandCard({ brand }: { brand: BrandDto }) {
             {brand.models.map((m) => (
               <li key={m.id} className="flex items-center justify-between gap-2 text-sm">
                 <span className={m.active ? '' : 'text-slate-500 line-through'}>
-                  {m.name} <span className="text-xs text-slate-400">· {DEVICE_TYPE_LABELS[m.type]}</span>
+                  {m.name} <span className="text-xs text-slate-400">· {DEVICE_TYPE_LABELS[m.type]}</span>{' '}
+                  <UsageNote usage={m.usage} />
                   {m.aliases.length > 0 && (
                     <span className="block text-xs text-slate-500">Alias: {m.aliases.join(', ')}</span>
                   )}
@@ -118,6 +123,13 @@ function BrandCard({ brand }: { brand: BrandDto }) {
                 >
                   {m.active ? 'Desactivar' : 'Activar'}
                 </Button>
+                <DeleteButton
+                  usage={m.usage}
+                  iconOnly
+                  question={`¿Borrar el modelo ${brand.name} ${m.name}?`}
+                  done={`Modelo ${m.name} borrado`}
+                  onDelete={() => removeModel.mutateAsync(m.id)}
+                />
               </li>
             ))}
           </ul>
@@ -135,6 +147,20 @@ function BrandCard({ brand }: { brand: BrandDto }) {
           >
             {brand.active ? 'Desactivar marca' : 'Activar marca'}
           </Button>
+          <DeleteButton
+            usage={brand.usage}
+            label="Borrar marca"
+            className="min-h-11 w-full text-sm"
+            question={
+              brand.models.length === 0
+                ? `¿Borrar la marca ${brand.name}?`
+                : brand.models.length === 1
+                  ? `¿Borrar la marca ${brand.name} y su modelo ${brand.models[0]!.name}?`
+                  : `¿Borrar la marca ${brand.name} y sus ${brand.models.length} modelos?`
+            }
+            done={`Marca ${brand.name} borrada`}
+            onDelete={() => removeBrand.mutateAsync(brand.id)}
+          />
         </div>
       )}
     </li>
@@ -165,8 +191,9 @@ export function CatalogAdmin() {
       <div>
         <h2 className="font-semibold">Catálogo de marcas y modelos</h2>
         <p className="text-sm text-slate-400">
-          Las marcas y modelos nuevos aparecen de inmediato en el formulario, la lista y los reportes. Se
-          desactivan en lugar de borrarse para conservar el historial.
+          Las marcas y modelos nuevos aparecen de inmediato en el formulario, la lista y los reportes. Los que
+          ya tienen equipos se desactivan para conservar el historial; solo los que no tienen ninguno se
+          pueden borrar.
         </p>
       </div>
       {isLoading ? (

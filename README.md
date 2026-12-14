@@ -218,9 +218,9 @@ producción `StorageService` se cambiaría por S3/R2).
 
 | Suite                       | Tests | Qué cubre                                                                      |
 | --------------------------- | ----: | ------------------------------------------------------------------------------ |
-| API unitarios (Vitest)      |   131 | Equipos, auth, visión, agente, usuarios, guards, panel, Excel, importación     |
-| API e2e (Supertest + PG 17) |    32 | Login → alta → duplicado 409 → historial → importación; matriz de permisos     |
-| Shared                      |    29 | Normalización de MAC/serial/GPON, clasificación de códigos, respuesta de la IA |
+| API unitarios (Vitest)      |   134 | Equipos, auth, visión, agente, usuarios, guards, panel, Excel, importación     |
+| API e2e (Supertest + PG 17) |    40 | Login → alta → duplicado 409 → historial → importación → borrado; permisos     |
+| Shared                      |    31 | Normalización de MAC/serial/GPON, clasificación de códigos, respuesta de la IA |
 | Web                         |    14 | Asignación de códigos escaneados y `.reg` de los botones de Captura LHG        |
 | Agente (pytest)             |    44 | MNDP, cola SQLite, reintentos, duplicados, Netinstall                          |
 

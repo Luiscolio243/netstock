@@ -1,4 +1,4 @@
-import { Body, Controller, Get, Param, Patch, Post } from '@nestjs/common';
+import { Body, Controller, Delete, Get, HttpCode, Param, Patch, Post } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
 import {
   createUserSchema,
@@ -38,5 +38,11 @@ export class UsersController {
     @CurrentUser() actor: AuthUser,
   ): Promise<UserDto> {
     return this.users.update(id, body, actor);
+  }
+
+  @Delete(':id')
+  @HttpCode(204)
+  remove(@Param('id') id: string, @CurrentUser() actor: AuthUser): Promise<void> {
+    return this.users.remove(id, actor);
   }
 }

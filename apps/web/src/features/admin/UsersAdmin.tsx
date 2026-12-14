@@ -9,6 +9,7 @@ import { ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { formatDateTime } from '../../lib/format';
 import { useBranches, useUserMutations, useUsers } from '../../lib/queries';
+import { DeleteButton, UsageNote } from './DeleteButton';
 
 const errorMessage = (err: unknown) => (err instanceof ApiError ? err.message : 'Ocurrió un error');
 
@@ -80,7 +81,7 @@ function NewUserForm({ onDone }: { onDone: () => void }) {
 }
 
 function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
-  const { update } = useUserMutations();
+  const { update, remove } = useUserMutations();
 
   const run = async (body: Parameters<typeof update.mutateAsync>[0], ok: string) => {
     try {
@@ -110,6 +111,7 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
         <p className="text-xs text-slate-500">
           {user.lastLoginAt ? `Último acceso: ${formatDateTime(user.lastLoginAt)}` : 'Nunca ha entrado'}
         </p>
+        <UsageNote usage={user.usage} className="block" />
       </div>
       <div className="flex gap-1">
         <Button
@@ -148,6 +150,14 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
             >
               {user.active ? 'Desactivar' : 'Activar'}
             </Button>
+            <DeleteButton
+              usage={user.usage}
+              iconOnly
+              className="min-h-9"
+              question={`¿Borrar el usuario ${user.name} (@${user.username})?`}
+              done={`Usuario ${user.name} borrado`}
+              onDelete={() => remove.mutateAsync(user.id)}
+            />
           </>
         )}
       </div>
