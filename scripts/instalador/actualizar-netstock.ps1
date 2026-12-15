@@ -91,6 +91,12 @@ try {
   if ($before -eq $latest) {
     Write-Ok 'Ya tienes la última versión. No hay nada que actualizar.'
     Invoke-Native { docker compose up -d } | Out-Null
+    if (-not (Test-CertificateCurrent $root)) {
+      Write-Step 'La PC cambió de dirección en la red: renuevo el certificado HTTPS'
+      New-NetStockCertificate $root | Out-Null
+      Invoke-Native { docker compose restart web } | Out-Null
+      Write-Ok 'Listo (el celular no tiene que instalar nada nuevo)'
+    }
     if (Wait-NetStock $root 180) { Write-Ok 'NetStock está corriendo' }
     if (Test-Path (Join-Path $root 'scripts\instalador\actualizar-netstock.bat')) { Add-UpdateShortcut }
     exit 0
@@ -134,9 +140,13 @@ try {
   }
   Write-Ok 'Listo'
 
+  # Reload the helpers just downloaded: the IP detection may have changed in this version.
+  . (Join-Path $root 'scripts\instalador\netstock-comun.ps1')
+  $renewed = $false
   if (-not (Test-CertificateCurrent $root)) {
     Write-Step 'La PC cambió de dirección en la red: renuevo el certificado HTTPS'
     New-NetStockCertificate $root | Out-Null
+    $renewed = $true
     Write-Ok 'Listo (el celular no tiene que instalar nada nuevo)'
   }
 
@@ -156,6 +166,9 @@ try {
     Write-Warn 'Mándale una foto de esta ventana a quien te lo instaló.'
     exit 1
   }
+
+  # nginx reads the certificate only when it starts.
+  if ($renewed) { Invoke-Native { docker compose restart web } | Out-Null }
 
   if (-not (Wait-NetStock $root 600)) {
     Write-Warn 'NetStock se actualizó pero no responde todavía. Espera un par de minutos y abre el acceso directo NetStock.'
