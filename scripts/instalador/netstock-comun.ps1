@@ -61,14 +61,17 @@ function Find-Mkcert {
 }
 
 <#
-  IPv4 addresses the phones can reach: adapters that are up and have a default gateway (Wi-Fi or
-  Ethernet). Virtual adapters (WSL, Docker, VirtualBox) have no gateway and are left out.
+  IPv4 addresses the phones can reach: adapters that are up and either have a default gateway or are
+  a physical Wi-Fi/Ethernet card (a fixed IP is often set without a gateway). Virtual adapters (WSL,
+  Docker, Hyper-V) are left out.
 #>
 function Get-LanIPs {
+  $physical = @(Get-NetAdapter -Physical -ErrorAction SilentlyContinue |
+      Where-Object { $_.Status -eq 'Up' } | ForEach-Object { $_.ifIndex })
   $ips = Get-NetIPConfiguration -ErrorAction SilentlyContinue |
-    Where-Object { $_.IPv4DefaultGateway -and $_.NetAdapter.Status -eq 'Up' } |
+    Where-Object { $_.NetAdapter.Status -eq 'Up' -and ($_.IPv4DefaultGateway -or $physical -contains $_.InterfaceIndex) } |
     ForEach-Object { $_.IPv4Address.IPAddress } |
-    Where-Object { $_ -and $_ -notlike '169.254.*' }
+    Where-Object { $_ -and $_ -notlike '169.254.*' -and $_ -notlike '127.*' }
   return @($ips | Select-Object -Unique)
 }
 
