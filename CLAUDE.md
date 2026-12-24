@@ -300,6 +300,18 @@ winget, abrir una terminal nueva.
   el formulario guardaba otra; ahora se reaplica el valor cuando llegan las opciones.
 - **Tests:** shared 31, api 134 + 40 e2e, web 14, agente 44 (pytest).
 
+### ✅ Rediseño visual de la web (rama `redesign/web`)
+
+- Tokens en `apps/web/src/index.css` (`@theme`): base grafito (`bg`, `surface`, `surface-2/3`, `border`,
+  `border-field`, `text`, `text-muted`, `text-subtle`), `brand` cian (con alias `brand-*`), `danger-solid`, `warn`,
+  radios 6/10/14 px y la utilidad `serial` (mono con cero tachado). Fuentes del sistema (sin Inter).
+- **Una sola fuente de color por estado:** `components/status-colors.ts` (clases, hex para Recharts e ícono). Los
+  orígenes son neutros: el color solo significa estado. Campo dudoso de IA con borde punteado y "Revisar".
+- `buttonClass()` en `components/button-styles.ts` (44/52 px) también para los `<Link>`; todo lo táctil mide 44 px.
+- Equipos: filtros en `<details>` "Filtros (n activos)", filas con franja del estado. Admin en columnas alineadas
+  desde `lg` (`features/admin/AdminList.tsx`, columna de acciones de ancho fijo). Panel con control segmentado.
+- Pendiente: la lista de equipos no tiene estado de error (si falla la carga dice "Aún no hay equipos").
+
 ### ⏳ Pendiente
 
 - Tomar las capturas marcadas como "Captura pendiente" en el README (en local, con datos demo).

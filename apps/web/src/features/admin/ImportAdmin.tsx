@@ -1,9 +1,20 @@
 import type { ImportPreviewDto, ImportRowDto, ImportRowResult } from '@netstock/shared';
-import { FileSpreadsheet, Upload } from 'lucide-react';
+import {
+  AlertCircle,
+  CheckCircle2,
+  CopyCheck,
+  FileSpreadsheet,
+  MinusCircle,
+  PlusCircle,
+  Upload,
+  XCircle,
+  type LucideIcon,
+} from 'lucide-react';
 import { useRef, useState } from 'react';
 import { Link } from 'react-router';
 import { toast } from 'sonner';
-import { Button, Card, Field, Select, StatusBadge } from '../../components/ui';
+import { STATUS_STYLES } from '../../components/status-colors';
+import { Badge, Button, Card, Field, Select, StatusBadge } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
 import { cn, formatDate } from '../../lib/format';
@@ -12,11 +23,12 @@ import { useBranches, useBrands, useDeviceImport, type ImportOptions } from '../
 /** Rows drawn at once; the summary still counts every row. */
 const SHOWN = 200;
 
-const RESULTS: Record<ImportRowResult, { label: string; className: string }> = {
-  NEW: { label: 'Nuevos', className: 'bg-emerald-500/15 text-emerald-300 ring-emerald-500/30' },
-  EXISTS: { label: 'Ya registrados', className: 'bg-slate-500/20 text-slate-300 ring-slate-500/30' },
-  ERROR: { label: 'Con error', className: 'bg-red-500/15 text-red-300 ring-red-500/30' },
-  SKIPPED: { label: 'Sin serial', className: 'bg-amber-500/15 text-amber-300 ring-amber-500/30' },
+/** Result tones reuse the badge look and the status palette (new = green, error = red…). */
+const RESULTS: Record<ImportRowResult, { label: string; tone: string; icon: LucideIcon }> = {
+  NEW: { label: 'Nuevos', tone: STATUS_STYLES.RECOVERED.badge, icon: PlusCircle },
+  EXISTS: { label: 'Ya registrados', tone: 'border border-border text-text-muted', icon: CopyCheck },
+  ERROR: { label: 'Con error', tone: STATUS_STYLES.DAMAGED.badge, icon: XCircle },
+  SKIPPED: { label: 'Sin serial', tone: 'bg-warn/14 text-warn', icon: MinusCircle },
 };
 const ORDER: ImportRowResult[] = ['NEW', 'ERROR', 'EXISTS', 'SKIPPED'];
 
@@ -109,11 +121,11 @@ export function ImportAdmin() {
 
   return (
     <div className="space-y-4">
-      <Card className="space-y-3">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <FileSpreadsheet className="size-5 text-emerald-300" aria-hidden /> Importar equipos desde Excel
+      <Card className="space-y-4">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <FileSpreadsheet className="size-5 text-brand" aria-hidden /> Importar equipos desde Excel
         </h2>
-        <p className="text-sm text-slate-400">
+        <p className="max-w-prose text-sm text-text-muted [&_b]:font-semibold [&_b]:text-text">
           Se reconocen las columnas <b>Fecha revisión</b>, <b>Sucursal</b>, <b>Numero Serie</b>, <b>MAC</b>,{' '}
           <b>PON S/N</b>, <b>Marca</b>, <b>Modelo</b>, <b>Estatus</b>, <b>Observaciones</b> y <b>Potencia</b>{' '}
           (y las del Excel que exporta NetStock). El modelo sale de la columna <b>Modelo</b> o del{' '}
@@ -131,10 +143,10 @@ export function ImportAdmin() {
               ))}
           </Select>
         </Field>
-        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-slate-300">
+        <label className="flex min-h-11 cursor-pointer items-center gap-3 text-sm text-text">
           <input
             type="checkbox"
-            className="size-5 accent-brand-500"
+            className="size-5 accent-brand"
             checked={createModels}
             onChange={(e) => toggleCreate(e.target.checked)}
           />
@@ -177,11 +189,20 @@ export function ImportAdmin() {
       </Card>
 
       {result && (
-        <Card className="space-y-3">
+        <Card className="space-y-4">
           {imported !== null && (
-            <p className="rounded-xl bg-emerald-500/10 p-3 text-sm text-emerald-200" role="status">
-              Se importaron <b>{imported}</b> equipo(s).{' '}
-              <Link to="/devices?source=IMPORT" className="underline">
+            <p
+              className="flex flex-wrap items-center gap-x-2 gap-y-1 rounded-md border border-success/40 bg-success/10 p-3 text-sm text-text"
+              role="status"
+            >
+              <CheckCircle2 className="size-4 shrink-0 text-success" aria-hidden />
+              <span>
+                Se importaron <b>{imported}</b> equipo(s).
+              </span>
+              <Link
+                to="/devices?source=IMPORT"
+                className="font-semibold text-brand underline underline-offset-2 hover:text-brand-hover"
+              >
                 Ver los equipos importados
               </Link>
             </p>
@@ -189,8 +210,8 @@ export function ImportAdmin() {
 
           <ul className="space-y-1 text-sm">
             {result.sheets.map((s) => (
-              <li key={s.name} className="text-slate-400">
-                <span className="font-medium text-slate-200">Hoja {s.name}:</span>{' '}
+              <li key={s.name} className="text-text-muted">
+                <span className="font-medium text-text">Hoja {s.name}:</span>{' '}
                 {s.headerRow
                   ? `${s.rows} fila(s); columnas: ${Object.values(s.columns).join(', ')}`
                   : s.message}
@@ -199,7 +220,7 @@ export function ImportAdmin() {
           </ul>
 
           {result.newModels.length > 0 && (
-            <p className="rounded-xl bg-brand-500/10 p-3 text-sm text-slate-200">
+            <p className="rounded-md border border-brand/30 bg-brand-soft p-3 text-sm text-text">
               {imported === null ? 'Se agregan' : 'Se agregaron'} {result.newModels.length} modelo(s) al
               catálogo: {result.newModels.join(', ')}
             </p>
@@ -213,7 +234,8 @@ export function ImportAdmin() {
               <FilterChip
                 key={r}
                 active={filter === r}
-                className={RESULTS[r].className}
+                tone={RESULTS[r].tone}
+                icon={RESULTS[r].icon}
                 onClick={() => setFilter(r)}
               >
                 {RESULTS[r].label} ({result.summary[r]})
@@ -222,22 +244,25 @@ export function ImportAdmin() {
           </div>
 
           {rows.length === 0 ? (
-            <p className="py-4 text-center text-sm text-slate-500">Sin filas en este filtro</p>
+            <p className="rounded-md border border-dashed border-border py-6 text-center text-sm text-text-muted">
+              Sin filas en este filtro
+            </p>
           ) : (
-            <ul className="divide-y divide-slate-800">
+            <ul className="divide-y divide-border">
               {rows.slice(0, SHOWN).map((r) => (
                 <ImportRow key={`${r.sheet}:${r.row}`} row={r} />
               ))}
             </ul>
           )}
           {rows.length > SHOWN && (
-            <p className="text-center text-xs text-slate-500">
+            <p className="text-center text-xs text-text-subtle">
               Mostrando {SHOWN} de {rows.length} filas
             </p>
           )}
 
           {imported === null && (
             <Button
+              size="lg"
               block
               loading={run.isPending}
               disabled={!result.summary.NEW}
@@ -254,12 +279,14 @@ export function ImportAdmin() {
 
 function FilterChip({
   active,
-  className,
+  tone = 'border border-border text-text',
+  icon: Icon,
   onClick,
   children,
 }: {
   active: boolean;
-  className?: string;
+  tone?: string;
+  icon?: LucideIcon;
   onClick: () => void;
   children: React.ReactNode;
 }) {
@@ -269,11 +296,12 @@ function FilterChip({
       aria-pressed={active}
       onClick={onClick}
       className={cn(
-        'rounded-full px-2.5 py-1 text-xs font-semibold ring-1 transition',
-        className ?? 'bg-slate-800 text-slate-200 ring-slate-700',
-        active ? 'outline-2 outline-offset-1 outline-brand-400' : 'opacity-70 hover:opacity-100',
+        'inline-flex min-h-11 items-center gap-1.5 rounded-sm px-3 text-sm font-semibold whitespace-nowrap transition-colors',
+        tone,
+        active ? 'outline-2 outline-offset-2 outline-brand' : 'hover:brightness-125',
       )}
     >
+      {Icon && <Icon className="size-4" aria-hidden />}
       {children}
     </button>
   );
@@ -282,24 +310,30 @@ function FilterChip({
 function ImportRow({ row }: { row: ImportRowDto }) {
   const tone = RESULTS[row.result];
   return (
-    <li className="space-y-1 py-2.5 text-sm">
+    <li className="space-y-1 py-3 text-sm">
       <div className="flex flex-wrap items-center gap-2">
-        <span className={cn('rounded-full px-2 py-0.5 text-[11px] font-semibold ring-1', tone.className)}>
+        <Badge tone={tone.tone} icon={tone.icon}>
           {tone.label}
-        </span>
-        <span className="font-mono text-slate-100">{row.serial ?? '—'}</span>
+        </Badge>
+        <span className="serial font-semibold text-text">{row.serial ?? '—'}</span>
         {row.status && <StatusBadge status={row.status} />}
-        <span className="ml-auto text-xs text-slate-500">
+        <span className="ml-auto text-xs text-text-subtle">
           Hoja {row.sheet} · fila {row.row}
         </span>
       </div>
-      <p className="text-xs text-slate-400">
+      <p className="text-xs text-text-muted">
         {[row.model, row.branch, row.date ? formatDate(row.date) : 'Fecha: al importar']
           .filter(Boolean)
           .join(' · ')}
       </p>
       {row.message && (
-        <p className={cn('text-xs', row.result === 'ERROR' ? 'text-red-300' : 'text-slate-400')}>
+        <p
+          className={cn(
+            'flex items-start gap-1.5 text-xs',
+            row.result === 'ERROR' ? 'text-danger' : 'text-text-muted',
+          )}
+        >
+          {row.result === 'ERROR' && <AlertCircle className="size-3.5 shrink-0" aria-hidden />}
           {row.message}
         </p>
       )}

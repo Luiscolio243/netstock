@@ -25,7 +25,7 @@ export function EditDevicePage() {
 
   return (
     <div>
-      <PageHeader title="Editar equipo" subtitle={<span className="font-mono">{device.serial}</span>} />
+      <PageHeader title="Editar equipo" subtitle={<span className="serial">{device.serial}</span>} />
       <DeviceForm
         initial={{
           serial: device.serial,

@@ -1,23 +1,13 @@
 import type { DeviceStatus, StatsResponse } from '@netstock/shared';
-import { CalendarPlus, CheckCircle2, HardDrive, Package, TriangleAlert, XCircle } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { CalendarPlus, Package, TriangleAlert, type LucideIcon } from 'lucide-react';
 import { useSearchParams } from 'react-router';
-import { Card, EmptyState, Input, PageHeader, Select, Spinner } from '../../components/ui';
+import { STATUS_STYLES } from '../../components/status-colors';
+import { Card, EmptyState, Input, PageHeader, ProgressBar, Select, Spinner } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { cn } from '../../lib/format';
 import { useBranches, useStats, type StatsFilters } from '../../lib/queries';
 import { formatCount } from './chart-tokens';
 import { ChartCard, HBarChart, TimelineChart } from './charts';
-
-/** Reserved status colors (same family as the status badges); each bar is also labeled on the axis. */
-const STATUS_COLORS: Record<DeviceStatus, string> = {
-  RECOVERED: '#34d399',
-  DAMAGED: '#f87171',
-  NO_POWER: '#fb923c',
-  NEEDS_NETINSTALL: '#fbbf24',
-  E_WASTE: '#94a3b8',
-  IN_REVIEW: '#a78bfa',
-};
 
 const TIME_ZONE = 'America/Mazatlan';
 const shortDay = new Intl.DateTimeFormat('es-MX', { day: 'numeric', month: 'short', timeZone: 'UTC' });
@@ -43,28 +33,35 @@ const RANGES: Array<{ label: string; range: () => { from: string; to: string } |
 function StatTile({
   label,
   value,
-  icon,
-  tone,
+  icon: Icon,
+  iconClass,
+  stripe,
   hint,
+  featured,
   className,
 }: {
   label: string;
   value: number;
-  icon: ReactNode;
-  tone: string;
+  icon: LucideIcon;
+  iconClass: string;
+  /** Status tiles carry the status color as a left stripe; neutral tiles have none. */
+  stripe?: string;
   hint?: string;
+  /** The total: bigger figure. */
+  featured?: boolean;
   className?: string;
 }) {
   return (
-    <Card className={cn('flex items-start gap-3', className)}>
-      <span className={cn('rounded-xl p-2', tone)} aria-hidden>
-        {icon}
-      </span>
-      <div className="min-w-0">
-        <p className="text-xs text-slate-400">{label}</p>
-        <p className="text-2xl font-semibold tabular-nums">{formatCount(value)}</p>
-        {hint && <p className="text-[11px] text-slate-500">{hint}</p>}
+    <Card tone={featured ? 'raised' : 'default'} className={cn('relative overflow-hidden', className)}>
+      {stripe && <span className={cn('absolute inset-y-0 left-0 w-[3px]', stripe)} aria-hidden />}
+      <div className="flex items-start justify-between gap-3">
+        <p className="text-sm font-medium text-text-muted">{label}</p>
+        <Icon className={cn('size-5 shrink-0', iconClass)} aria-hidden />
       </div>
+      <p className={cn('mt-1 font-semibold text-text tabular-nums', featured ? 'text-3xl' : 'text-2xl')}>
+        {formatCount(value)}
+      </p>
+      {hint && <p className="mt-0.5 text-xs text-text-subtle">{hint}</p>}
     </Card>
   );
 }
@@ -72,42 +69,40 @@ function StatTile({
 function Tiles({ stats }: { stats: StatsResponse }) {
   const { totals } = stats;
   const share = (n: number) => (totals.total ? `${percent(n / totals.total)} del total` : undefined);
+  const status = (s: DeviceStatus) => ({
+    icon: STATUS_STYLES[s].icon,
+    iconClass: STATUS_STYLES[s].text,
+    stripe: STATUS_STYLES[s].solid,
+  });
   return (
-    <div className="grid grid-cols-2 gap-3 lg:grid-cols-5">
+    <div className="grid grid-cols-2 gap-3 lg:grid-cols-6">
       <StatTile
         label="Total de equipos"
         value={totals.total}
-        icon={<Package className="size-5" />}
-        tone="bg-brand-500/15 text-brand-300"
+        icon={Package}
+        iconClass="text-brand"
+        featured
+        className="col-span-2"
       />
       <StatTile
         label="Recuperados"
         value={totals.recovered}
         hint={share(totals.recovered)}
-        icon={<CheckCircle2 className="size-5" />}
-        tone="bg-emerald-500/15 text-emerald-300"
+        {...status('RECOVERED')}
       />
-      <StatTile
-        label="Dañados"
-        value={totals.damaged}
-        hint={share(totals.damaged)}
-        icon={<XCircle className="size-5" />}
-        tone="bg-red-500/15 text-red-300"
-      />
+      <StatTile label="Dañados" value={totals.damaged} hint={share(totals.damaged)} {...status('DAMAGED')} />
       <StatTile
         label="Requieren Netinstall"
         value={totals.needsNetinstall}
         hint={share(totals.needsNetinstall)}
-        icon={<HardDrive className="size-5" />}
-        tone="bg-amber-500/15 text-amber-300"
+        {...status('NEEDS_NETINSTALL')}
       />
       <StatTile
         label="Registrados este mes"
         value={totals.thisMonth}
         hint="Mes en curso"
-        icon={<CalendarPlus className="size-5" />}
-        tone="bg-slate-700/60 text-slate-200"
-        className="col-span-2 lg:col-span-1"
+        icon={CalendarPlus}
+        iconClass="text-text-muted"
       />
     </div>
   );
@@ -145,8 +140,12 @@ export function DashboardPage() {
     <div className="space-y-4">
       <PageHeader title="Panel" subtitle="Resumen del taller de recuperación" />
 
-      <Card className="space-y-3">
-        <div className="flex flex-wrap gap-1.5" role="group" aria-label="Rangos rápidos">
+      <Card className="space-y-4">
+        <div
+          className="inline-flex max-w-full flex-wrap gap-0.5 rounded-md border border-border bg-surface-2 p-0.5"
+          role="group"
+          aria-label="Rangos rápidos"
+        >
           {RANGES.map(({ label, range }) => {
             const r = range();
             const active = r ? filters.from === r.from && filters.to === r.to : !filters.from && !filters.to;
@@ -156,8 +155,8 @@ export function DashboardPage() {
                 type="button"
                 onClick={() => update({ from: r?.from ?? null, to: r?.to ?? null })}
                 className={cn(
-                  'rounded-lg px-3 py-1.5 text-sm font-medium',
-                  active ? 'bg-brand-500 text-slate-950' : 'bg-slate-800 text-slate-300 hover:bg-slate-700',
+                  'min-h-11 rounded-sm px-3.5 text-sm font-medium transition-colors pointer-fine:min-h-9',
+                  active ? 'bg-brand text-bg' : 'text-text-muted hover:bg-surface-3 hover:text-text',
                 )}
                 aria-pressed={active}
               >
@@ -167,7 +166,7 @@ export function DashboardPage() {
           })}
         </div>
         <div className="grid grid-cols-2 gap-2 lg:grid-cols-4">
-          <label className="min-w-0 space-y-1 text-xs text-slate-400">
+          <label className="min-w-0 space-y-1.5 text-sm font-medium text-text-muted">
             Desde
             <Input
               type="date"
@@ -176,7 +175,7 @@ export function DashboardPage() {
               onChange={(e) => update({ from: e.target.value })}
             />
           </label>
-          <label className="min-w-0 space-y-1 text-xs text-slate-400">
+          <label className="min-w-0 space-y-1.5 text-sm font-medium text-text-muted">
             Hasta
             <Input
               type="date"
@@ -185,7 +184,7 @@ export function DashboardPage() {
               onChange={(e) => update({ to: e.target.value })}
             />
           </label>
-          <label className="min-w-0 space-y-1 text-xs text-slate-400">
+          <label className="min-w-0 space-y-1.5 text-sm font-medium text-text-muted">
             Sucursal
             <Select value={filters.branchId} onChange={(e) => update({ branchId: e.target.value })}>
               <option value="">Todas</option>
@@ -196,7 +195,7 @@ export function DashboardPage() {
               ))}
             </Select>
           </label>
-          <label className="min-w-0 space-y-1 text-xs text-slate-400">
+          <label className="min-w-0 space-y-1.5 text-sm font-medium text-text-muted">
             Registros por
             <Select
               value={filters.bucket}
@@ -209,10 +208,15 @@ export function DashboardPage() {
         </div>
       </Card>
 
+      <ProgressBar active={isFetching && !isLoading} />
       {isLoading ? (
         <Spinner />
       ) : error || !stats ? (
-        <EmptyState icon={<TriangleAlert className="size-8" />} title="No se pudo cargar el panel">
+        <EmptyState
+          tone="error"
+          icon={<TriangleAlert className="size-8" />}
+          title="No se pudo cargar el panel"
+        >
           {error instanceof ApiError ? error.message : null}
         </EmptyState>
       ) : (
@@ -244,7 +248,7 @@ export function DashboardPage() {
                   : []
               }
             >
-              <HBarChart data={stats.byStatus} colorOf={(d) => STATUS_COLORS[d.key as DeviceStatus]} />
+              <HBarChart data={stats.byStatus} colorOf={(d) => STATUS_STYLES[d.key as DeviceStatus].hex} />
             </ChartCard>
 
             <ChartCard

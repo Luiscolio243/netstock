@@ -2,10 +2,11 @@ import type { CreatedAgentKeyDto } from '@netstock/shared';
 import { Check, Copy, KeyRound, Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import { Button, Card, Input, Select, Spinner } from '../../components/ui';
+import { Button, Card, EmptyState, Input, Select, SkeletonRows } from '../../components/ui';
 import { ApiError } from '../../lib/api';
-import { formatDateTime } from '../../lib/format';
+import { cn, formatDateTime } from '../../lib/format';
 import { useAgentKeyMutations, useAgentKeys, useBranches } from '../../lib/queries';
+import { AGENT_KEY_COLUMNS, ListHead } from './AdminList';
 
 /** API keys used by the MikroTik agent (X-Agent-Key). The full key is shown only once. */
 export function AgentKeysAdmin() {
@@ -53,70 +54,96 @@ export function AgentKeysAdmin() {
   return (
     <div className="space-y-4">
       {created && (
-        <Card className="space-y-2 border-emerald-500/40 bg-emerald-500/10">
-          <p className="text-sm font-semibold text-emerald-200">
+        <Card tone="brand" className="space-y-3">
+          <p className="flex items-start gap-2 text-sm font-semibold text-text" role="status">
+            <KeyRound className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
             Key "{created.name}" creada. Cópiala ahora: no se vuelve a mostrar.
           </p>
           <div className="flex gap-2">
-            <code className="min-w-0 flex-1 rounded-lg bg-slate-950 px-2.5 py-2 font-mono text-xs break-all select-all">
+            <code className="serial min-w-0 flex-1 rounded-md border border-border bg-bg px-3 py-2.5 text-sm break-all text-text select-all">
               {created.key}
             </code>
-            <Button variant="secondary" className="shrink-0" onClick={copy} aria-label="Copiar key">
-              {copied ? <Check className="size-4" aria-hidden /> : <Copy className="size-4" aria-hidden />}
+            <Button variant="secondary" size="icon" onClick={copy} aria-label="Copiar key">
+              {copied ? (
+                <Check className="size-4 text-success" aria-hidden />
+              ) : (
+                <Copy className="size-4" aria-hidden />
+              )}
             </Button>
           </div>
-          <p className="text-xs text-slate-400">
-            Pégala en <span className="font-mono">agent/config.yaml</span> como{' '}
-            <span className="font-mono">api_key</span>.
+          <p className="text-sm text-text-muted">
+            Pégala en <span className="serial text-text">agent/config.yaml</span> como{' '}
+            <span className="serial text-text">api_key</span>.
           </p>
-          <Button variant="ghost" className="min-h-8 px-2 text-xs" onClick={() => setCreated(null)}>
+          <Button variant="ghost" className="text-sm" onClick={() => setCreated(null)}>
             Ya la guardé
           </Button>
         </Card>
       )}
 
-      <Card className="space-y-3">
-        <h2 className="flex items-center gap-2 font-semibold">
-          <KeyRound className="size-4 text-violet-300" aria-hidden /> API keys del agente MikroTik
+      <Card className="space-y-4">
+        <h2 className="flex items-center gap-2 text-lg font-semibold">
+          <KeyRound className="size-5 text-brand" aria-hidden /> API keys del agente MikroTik
         </h2>
         {isLoading ? (
-          <Spinner />
+          <SkeletonRows rows={3} inset={false} />
         ) : !keys?.length ? (
-          <p className="text-sm text-slate-400">
-            Aún no hay keys. Crea una para cada PC que corra el agente.
-          </p>
+          <EmptyState icon={<KeyRound className="size-8" />} title="Aún no hay keys.">
+            Crea una para cada PC que corra el agente.
+          </EmptyState>
         ) : (
-          <ul className="divide-y divide-slate-800">
-            {keys.map((k) => (
-              <li key={k.id} className="flex items-center justify-between gap-3 py-2.5">
-                <div className={`min-w-0 ${k.revokedAt ? 'text-slate-500' : ''}`}>
-                  <p className="truncate font-medium">
-                    {k.name} <span className="font-mono text-xs text-slate-400">{k.prefix}…</span>
-                  </p>
-                  <p className="truncate text-xs text-slate-400">
-                    {k.branch ? k.branch.name : 'Cualquier sucursal'} ·{' '}
-                    {k.revokedAt
-                      ? `Revocada ${formatDateTime(k.revokedAt)}`
-                      : k.lastUsedAt
-                        ? `Último uso ${formatDateTime(k.lastUsedAt)}`
-                        : 'Sin usar'}
-                  </p>
-                </div>
-                {!k.revokedAt && (
-                  <Button
-                    variant="ghost"
-                    className="min-h-8 shrink-0 px-2 text-xs text-red-300"
-                    onClick={() => void onRevoke(k.id, k.name)}
+          <div>
+            <ListHead columns={AGENT_KEY_COLUMNS} labels={['Nombre', 'Sucursal', 'Último uso', 'Acciones']} />
+            <ul className="divide-y divide-border">
+              {keys.map((k) => {
+                const branch = k.branch ? k.branch.name : 'Cualquier sucursal';
+                const use = k.revokedAt
+                  ? `Revocada ${formatDateTime(k.revokedAt)}`
+                  : k.lastUsedAt
+                    ? `Último uso ${formatDateTime(k.lastUsedAt)}`
+                    : 'Sin usar';
+                return (
+                  <li
+                    key={k.id}
+                    className={cn(
+                      'flex items-center justify-between gap-3 py-3 lg:grid lg:gap-4',
+                      AGENT_KEY_COLUMNS,
+                      k.revokedAt && 'text-text-subtle',
+                    )}
                   >
-                    Revocar
-                  </Button>
-                )}
-              </li>
-            ))}
-          </ul>
+                    <div className="min-w-0">
+                      <p className="truncate font-medium">
+                        <span className={k.revokedAt ? 'line-through' : 'text-text'}>{k.name}</span>{' '}
+                        <span className="serial text-xs text-text-muted">{k.prefix}…</span>
+                      </p>
+                      <p className="truncate text-sm text-text-muted lg:hidden">
+                        {branch} · {use}
+                      </p>
+                    </div>
+                    <span className="hidden truncate text-sm lg:block">{branch}</span>
+                    <span className="hidden text-sm text-text-muted lg:block">{use}</span>
+                    <span className="flex shrink-0 justify-end">
+                      {!k.revokedAt && (
+                        <Button
+                          variant="danger-ghost"
+                          className="text-sm"
+                          onClick={() => void onRevoke(k.id, k.name)}
+                        >
+                          Revocar
+                        </Button>
+                      )}
+                    </span>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
         )}
 
-        <form onSubmit={submit} className="grid gap-2 border-t border-slate-800 pt-3 sm:grid-cols-2">
+        <form
+          onSubmit={submit}
+          className="grid gap-2 border-t border-border pt-4 sm:grid-cols-2 lg:grid-cols-[1fr_1fr_auto]"
+        >
           <Input
             aria-label="Nombre de la key"
             placeholder="Ej. Banco de pruebas LMM"
@@ -140,7 +167,7 @@ export function AgentKeysAdmin() {
           <Button
             type="submit"
             variant="secondary"
-            className="sm:col-span-2"
+            className="sm:col-span-2 lg:col-span-1"
             loading={create.isPending}
             disabled={name.trim().length < 2}
           >

@@ -12,6 +12,7 @@ import {
 import { useState, type ReactNode } from 'react';
 import { Link, useLocation, useNavigate, useParams } from 'react-router';
 import { toast } from 'sonner';
+import { buttonClass } from '../../components/button-styles';
 import { StatusPicker } from '../../components/StatusPicker';
 import {
   Button,
@@ -32,9 +33,9 @@ import { DevicePhoto } from './DevicePhoto';
 
 function Row({ label, children }: { label: string; children: ReactNode }) {
   return (
-    <div className="flex justify-between gap-4 py-2 text-sm">
-      <dt className="text-slate-400">{label}</dt>
-      <dd className="text-right text-slate-100">{children}</dd>
+    <div className="flex justify-between gap-4 py-2.5 text-sm">
+      <dt className="shrink-0 text-text-muted">{label}</dt>
+      <dd className="min-w-0 text-right break-words text-text">{children}</dd>
     </div>
   );
 }
@@ -56,7 +57,9 @@ export function DeviceDetailPage() {
   if (isLoading) return <Spinner />;
   if (error || !device) {
     return (
-      <EmptyState title="Equipo no encontrado">{error instanceof ApiError ? error.message : null}</EmptyState>
+      <EmptyState tone="error" title="Equipo no encontrado">
+        {error instanceof ApiError ? error.message : null}
+      </EmptyState>
     );
   }
 
@@ -91,11 +94,13 @@ export function DeviceDetailPage() {
     navigate('/devices', { replace: true });
   };
 
+  // On phones "Actualizar estado" comes right after the header (the most frequent action) and the
+  // data after it; from sm up the source order is kept. Visual order only.
   return (
-    <div className="space-y-4">
+    <div className="flex flex-col gap-4">
       {fromScan && (
-        <div className="flex items-start gap-2 rounded-xl border border-brand-500/30 bg-brand-500/10 p-3 text-sm text-brand-50">
-          <ScanLine className="mt-0.5 size-4 shrink-0 text-brand-300" aria-hidden />
+        <div className="flex items-start gap-2 rounded-md border border-brand/30 bg-brand-soft p-3 text-sm text-text">
+          <ScanLine className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
           Este serial ya estaba registrado. Revisa su historial y actualiza el estado si cambió.
         </div>
       )}
@@ -103,19 +108,17 @@ export function DeviceDetailPage() {
       <BackToList />
 
       <div className="flex items-start justify-between gap-3">
-        <div className="min-w-0">
-          <p className="text-sm text-slate-400">
+        <div className="min-w-0 space-y-1.5">
+          <p className="text-sm text-text-muted">
             {device.model.brand.name} · {device.model.name}
           </p>
-          <h1 className="truncate font-mono text-xl font-bold">{device.serial}</h1>
-          <div className="mt-1">
-            <StatusBadge status={device.status} />
-          </div>
+          <h1 className="serial text-xl font-semibold break-all text-text sm:text-2xl">{device.serial}</h1>
+          <StatusBadge status={device.status} size="lg" />
         </div>
         {!readOnly && (
           <Link
             to={`/devices/${device.id}/edit`}
-            className="inline-flex items-center gap-1.5 rounded-xl border border-slate-700 px-3 py-2 text-sm font-medium hover:bg-slate-800"
+            className={buttonClass({ variant: 'secondary', className: 'shrink-0 text-sm' })}
           >
             <Pencil className="size-4" aria-hidden /> Editar
           </Link>
@@ -123,8 +126,8 @@ export function DeviceDetailPage() {
       </div>
 
       {isPlaceholderSerial(device.serial) && (
-        <div className="flex items-start gap-2 rounded-xl border border-violet-400/30 bg-violet-500/10 p-3 text-sm text-violet-100">
-          <RadioTower className="mt-0.5 size-4 shrink-0 text-violet-300" aria-hidden />
+        <div className="flex items-start gap-2 rounded-md border border-border bg-surface-2 p-3 text-sm text-text-muted">
+          <RadioTower className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden />
           Serial provisional: el agente detectó este equipo por MAC pero no pudo leerlo. Cuando lo vuelva a
           leer (por ejemplo después del Netinstall) se reemplaza por el serial real.
         </div>
@@ -132,7 +135,7 @@ export function DeviceDetailPage() {
 
       {device.warnings.length > 0 && (
         <div
-          className="space-y-1 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200"
+          className="space-y-1 rounded-md border border-warn/40 bg-warn/10 p-3 text-sm text-warn"
           role="alert"
         >
           {device.warnings.map((w) => (
@@ -143,28 +146,26 @@ export function DeviceDetailPage() {
         </div>
       )}
 
-      <Card>
-        <dl className="divide-y divide-slate-800">
-          <Row label="MAC">{device.mac ? <span className="font-mono">{device.mac}</span> : '—'}</Row>
-          <Row label="GPON SN">
-            {device.gponSn ? <span className="font-mono">{device.gponSn}</span> : '—'}
-          </Row>
+      <Card className="max-sm:order-2">
+        <dl className="divide-y divide-border">
+          <Row label="MAC">{device.mac ? <span className="serial">{device.mac}</span> : '—'}</Row>
+          <Row label="GPON SN">{device.gponSn ? <span className="serial">{device.gponSn}</span> : '—'}</Row>
           {device.identity && <Row label="Identity">{device.identity}</Row>}
           {device.firmware && (
             <Row label="RouterOS">
-              <span className="font-mono">{device.firmware}</span>
+              <span className="serial">{device.firmware}</span>
             </Row>
           )}
           {Object.entries(device.extraIds ?? {}).map(([k, v]) => (
             <Row key={k} label={k}>
-              <span className="font-mono">{v}</span>
+              <span className="serial">{v}</span>
             </Row>
           ))}
           <Row label="Sucursal">{device.branch.name}</Row>
           <Row label="Registrado">
             {formatDateTime(device.createdAt)}
             {device.createdBy && (
-              <span className="block text-xs text-slate-400">por {device.createdBy.name}</span>
+              <span className="block text-xs text-text-subtle">por {device.createdBy.name}</span>
             )}
           </Row>
           <Row label="Origen">
@@ -172,13 +173,15 @@ export function DeviceDetailPage() {
           </Row>
         </dl>
         {device.notes && (
-          <p className="mt-2 rounded-lg bg-slate-950 p-3 text-sm text-slate-300">{device.notes}</p>
+          <p className="mt-3 rounded-md bg-surface-2 p-3 text-sm whitespace-pre-line text-text">
+            {device.notes}
+          </p>
         )}
       </Card>
 
       {!readOnly && (
-        <Card className="space-y-3">
-          <h2 className="font-semibold">Actualizar estado</h2>
+        <Card className="space-y-4 max-sm:order-1">
+          <h2 className="text-base font-semibold">Actualizar estado</h2>
           <StatusPicker value={status ?? device.status} onChange={setStatus} name="quick-status" />
           <Field label="Nota de la revisión (opcional)" htmlFor="event-note">
             <Textarea
@@ -204,7 +207,7 @@ export function DeviceDetailPage() {
         </Card>
       )}
 
-      <Card>
+      <Card className="max-sm:order-3">
         <DevicePhoto
           deviceId={device.id}
           hasPhoto={device.hasPhoto}
@@ -213,15 +216,21 @@ export function DeviceDetailPage() {
         />
       </Card>
 
-      <Card>
-        <h2 className="mb-3 flex items-center gap-2 font-semibold">
-          <History className="size-4 text-brand-400" aria-hidden /> Historial
+      <Card className="max-sm:order-4">
+        <h2 className="mb-4 flex items-center gap-2 text-base font-semibold">
+          <History className="size-5 text-brand" aria-hidden /> Historial
         </h2>
         <DeviceHistory events={device.events} />
       </Card>
 
       {isAdmin && (
-        <Button variant="ghost" block className="text-red-300" loading={remove.isPending} onClick={onDelete}>
+        <Button
+          variant="danger-ghost"
+          block
+          className="max-sm:order-5"
+          loading={remove.isPending}
+          onClick={onDelete}
+        >
           <Trash2 className="size-4" aria-hidden /> Eliminar equipo (captura errónea)
         </Button>
       )}
@@ -240,7 +249,7 @@ function BackToList() {
     <button
       type="button"
       onClick={() => (fromList ? navigate(-1) : navigate('/devices'))}
-      className="-ml-1 inline-flex min-h-11 items-center gap-1 rounded-lg px-1 text-sm font-medium text-slate-300 hover:text-white"
+      className="-ml-2 inline-flex min-h-11 items-center gap-1 self-start rounded-md px-2 text-sm font-medium text-text-muted transition-colors hover:bg-surface-2 hover:text-text"
     >
       <ChevronLeft className="size-4" aria-hidden /> Equipos
     </button>

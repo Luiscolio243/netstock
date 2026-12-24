@@ -4,11 +4,12 @@ import { KeyRound, UserPlus } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { toast } from 'sonner';
-import { Button, Card, Field, Input, Select, Spinner } from '../../components/ui';
+import { Button, Card, Field, Input, Select, SkeletonRows } from '../../components/ui';
 import { ApiError } from '../../lib/api';
 import { useAuth } from '../../lib/auth';
-import { formatDateTime } from '../../lib/format';
+import { cn, formatDateTime } from '../../lib/format';
 import { useBranches, useUserMutations, useUsers } from '../../lib/queries';
+import { ListHead, USER_COLUMNS } from './AdminList';
 import { DeleteButton, UsageNote } from './DeleteButton';
 
 const errorMessage = (err: unknown) => (err instanceof ApiError ? err.message : 'Ocurrió un error');
@@ -36,8 +37,8 @@ function NewUserForm({ onDone }: { onDone: () => void }) {
   });
 
   return (
-    <form onSubmit={submit} className="space-y-3" noValidate>
-      <div className="grid grid-cols-2 gap-3">
+    <form onSubmit={submit} className="space-y-3 rounded-md border border-border bg-surface-2 p-4" noValidate>
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Usuario" htmlFor="u-username" error={errors.username?.message}>
           <Input id="u-username" autoCapitalize="none" autoComplete="off" {...register('username')} />
         </Field>
@@ -48,7 +49,7 @@ function NewUserForm({ onDone }: { onDone: () => void }) {
       <Field label="Contraseña inicial" htmlFor="u-password" error={errors.password?.message}>
         <Input id="u-password" type="password" autoComplete="new-password" {...register('password')} />
       </Field>
-      <div className="grid grid-cols-2 gap-3">
+      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <Field label="Rol" htmlFor="u-role">
           <Select id="u-role" {...register('role')}>
             {ROLES.map((r) => (
@@ -99,48 +100,64 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
     void run({ id: user.id, password }, 'Contraseña actualizada; sus sesiones abiertas se cerraron');
   };
 
+  const lastLogin = user.lastLoginAt ? formatDateTime(user.lastLoginAt) : 'Nunca ha entrado';
+
   return (
-    <li className="flex flex-wrap items-center justify-between gap-2 py-3">
-      <div className="min-w-0">
-        <p className={`font-medium ${user.active ? '' : 'text-slate-500 line-through'}`}>
-          {user.name} {isSelf && <span className="text-xs text-brand-300">(tú)</span>}
+    <li className={cn('flex flex-wrap items-center gap-2 py-3 lg:grid lg:gap-4', USER_COLUMNS)}>
+      <div className="min-w-0 basis-full lg:basis-auto">
+        <p className={cn('font-medium', user.active ? 'text-text' : 'text-text-subtle line-through')}>
+          {user.name} {isSelf && <span className="text-xs font-semibold text-brand">(tú)</span>}
         </p>
-        <p className="text-xs text-slate-400">
-          @{user.username} · {ROLE_LABELS[user.role]} · {user.branch?.name ?? 'Sin sucursal'}
+        <p className="truncate text-sm text-text-muted">
+          @{user.username}
+          <span className="lg:hidden">
+            {' '}
+            · {ROLE_LABELS[user.role]} · {user.branch?.name ?? 'Sin sucursal'}
+          </span>
         </p>
-        <p className="text-xs text-slate-500">
-          {user.lastLoginAt ? `Último acceso: ${formatDateTime(user.lastLoginAt)}` : 'Nunca ha entrado'}
+        <p className="text-xs text-text-subtle lg:hidden">
+          {user.lastLoginAt ? `Último acceso: ${lastLogin}` : lastLogin}
         </p>
         <UsageNote usage={user.usage} className="block" />
       </div>
-      <div className="flex gap-1">
+      <div className={isSelf ? 'hidden text-sm text-text lg:block' : 'w-44 lg:w-auto'}>
+        {isSelf ? (
+          ROLE_LABELS[user.role]
+        ) : (
+          <Select
+            aria-label={`Rol de ${user.name}`}
+            value={user.role}
+            onChange={(e) =>
+              void run({ id: user.id, role: e.target.value as UserDto['role'] }, 'Rol actualizado')
+            }
+          >
+            {ROLES.map((r) => (
+              <option key={r} value={r}>
+                {ROLE_LABELS[r]}
+              </option>
+            ))}
+          </Select>
+        )}
+      </div>
+      <div className="hidden min-w-0 truncate text-sm text-text lg:block">
+        {user.branch?.name ?? 'Sin sucursal'}
+      </div>
+      <div className="hidden text-sm text-text-muted lg:block">{lastLogin}</div>
+      <div className="flex items-center gap-1 lg:justify-end">
         <Button
           variant="ghost"
-          className="min-h-9 px-2"
+          size="icon"
           onClick={resetPassword}
           aria-label={`Cambiar contraseña de ${user.name}`}
+          title="Cambiar contraseña"
         >
           <KeyRound className="size-4" />
         </Button>
         {!isSelf && (
           <>
-            <Select
-              aria-label={`Rol de ${user.name}`}
-              className="w-36 py-1.5 text-sm"
-              value={user.role}
-              onChange={(e) =>
-                void run({ id: user.id, role: e.target.value as UserDto['role'] }, 'Rol actualizado')
-              }
-            >
-              {ROLES.map((r) => (
-                <option key={r} value={r}>
-                  {ROLE_LABELS[r]}
-                </option>
-              ))}
-            </Select>
             <Button
               variant="secondary"
-              className="min-h-9 px-3 text-sm"
+              className="text-sm"
               onClick={() =>
                 void run(
                   { id: user.id, active: !user.active },
@@ -153,7 +170,6 @@ function UserRow({ user, isSelf }: { user: UserDto; isSelf: boolean }) {
             <DeleteButton
               usage={user.usage}
               iconOnly
-              className="min-h-9"
               question={`¿Borrar el usuario ${user.name} (@${user.username})?`}
               done={`Usuario ${user.name} borrado`}
               onDelete={() => remove.mutateAsync(user.id)}
@@ -171,24 +187,30 @@ export function UsersAdmin() {
   const [creating, setCreating] = useState(false);
 
   return (
-    <Card className="space-y-3">
-      <div className="flex items-center justify-between">
-        <h2 className="font-semibold">Usuarios</h2>
+    <Card className="space-y-4">
+      <div className="flex min-h-11 items-center justify-between gap-2">
+        <h2 className="text-lg font-semibold">Usuarios</h2>
         {!creating && (
-          <Button variant="secondary" className="min-h-9 px-3 text-sm" onClick={() => setCreating(true)}>
+          <Button variant="secondary" className="text-sm" onClick={() => setCreating(true)}>
             <UserPlus className="size-4" aria-hidden /> Nuevo
           </Button>
         )}
       </div>
       {creating && <NewUserForm onDone={() => setCreating(false)} />}
       {isLoading ? (
-        <Spinner />
+        <SkeletonRows rows={4} inset={false} />
       ) : (
-        <ul className="divide-y divide-slate-800">
-          {users?.map((u) => (
-            <UserRow key={u.id} user={u} isSelf={u.id === me?.id} />
-          ))}
-        </ul>
+        <div>
+          <ListHead
+            columns={USER_COLUMNS}
+            labels={['Nombre', 'Rol', 'Sucursal', 'Último acceso', 'Acciones']}
+          />
+          <ul className="divide-y divide-border">
+            {users?.map((u) => (
+              <UserRow key={u.id} user={u} isSelf={u.id === me?.id} />
+            ))}
+          </ul>
+        </div>
       )}
     </Card>
   );

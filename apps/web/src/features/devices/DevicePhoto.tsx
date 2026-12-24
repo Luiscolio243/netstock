@@ -4,6 +4,7 @@ import { useEffect } from 'react';
 import { toast } from 'sonner';
 import { Button } from '../../components/ui';
 import { apiBlobUrl } from '../../lib/api';
+import { cn } from '../../lib/format';
 import { compressImage } from '../../lib/image';
 import { useDeviceMutations } from '../../lib/queries';
 
@@ -43,9 +44,19 @@ export function DevicePhoto({
   return (
     <div className="space-y-2">
       {hasPhoto && url ? (
-        <img src={url} alt="Foto del equipo" className="max-h-72 w-full rounded-xl object-cover" />
+        <img
+          src={url}
+          alt="Foto del equipo"
+          className="max-h-72 w-full rounded-md bg-surface-2 object-cover"
+        />
       ) : (
-        <div className="flex h-28 items-center justify-center gap-2 rounded-xl border border-dashed border-slate-800 text-sm text-slate-500">
+        <div
+          className={cn(
+            'flex h-28 items-center justify-center gap-2 rounded-md border border-dashed border-border text-sm text-text-subtle',
+            hasPhoto && 'animate-pulse bg-surface-2 motion-reduce:animate-none',
+          )}
+          role={hasPhoto ? 'status' : undefined}
+        >
           <ImageOff className="size-5" aria-hidden /> {hasPhoto ? 'Cargando foto…' : 'Sin foto'}
         </div>
       )}

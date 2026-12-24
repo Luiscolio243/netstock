@@ -41,35 +41,45 @@ export function ChartCard({
   const [table, setTable] = useState(false);
   return (
     <Card className={cn('space-y-3', className)}>
-      <div className="flex items-start justify-between gap-2">
-        <div>
-          <h2 className="font-semibold">{title}</h2>
-          {subtitle && <p className="text-xs text-slate-400">{subtitle}</p>}
+      <div className="flex flex-wrap items-start justify-between gap-2">
+        <div className="min-w-0">
+          <h2 className="text-base font-semibold text-text">{title}</h2>
+          {subtitle && <p className="text-sm text-text-muted">{subtitle}</p>}
         </div>
-        <button
-          type="button"
-          onClick={() => setTable((t) => !t)}
-          className="flex items-center gap-1 rounded-lg px-2 py-1 text-xs text-slate-400 hover:bg-slate-800 hover:text-white"
-          aria-pressed={table}
-        >
-          {table ? (
-            <BarChart3 className="size-3.5" aria-hidden />
-          ) : (
-            <Table2 className="size-3.5" aria-hidden />
-          )}
-          {table ? 'Gráfica' : 'Tabla'}
-        </button>
+        {/* Segmented chart / table switch: 44 px for touch, 36 px with a mouse. */}
+        <div className="inline-flex shrink-0 rounded-md border border-border bg-surface-2 p-0.5" role="group">
+          {[
+            { asTable: false, label: 'Gráfica', icon: BarChart3 },
+            { asTable: true, label: 'Tabla', icon: Table2 },
+          ].map(({ asTable, label, icon: Icon }) => (
+            <button
+              key={label}
+              type="button"
+              onClick={() => setTable(asTable)}
+              aria-pressed={table === asTable}
+              className={cn(
+                'inline-flex min-h-11 items-center gap-1.5 rounded-sm px-3 text-sm font-medium transition-colors pointer-fine:min-h-9',
+                table === asTable ? 'bg-surface-3 text-text' : 'text-text-muted hover:text-text',
+              )}
+            >
+              <Icon className="size-4" aria-hidden />
+              {label}
+            </button>
+          ))}
+        </div>
       </div>
       {rows.length === 0 ? (
-        <p className="py-8 text-center text-sm text-slate-500">Sin datos en este rango</p>
+        <p className="rounded-md border border-dashed border-border py-8 text-center text-sm text-text-muted">
+          Sin datos en este rango
+        </p>
       ) : table ? (
         <div className="max-h-80 overflow-auto">
           <table className="w-full text-sm">
-            <tbody className="divide-y divide-slate-800">
+            <tbody className="divide-y divide-border">
               {rows.map((r) => (
                 <tr key={r.label}>
-                  <td className="py-1.5 text-slate-300">{r.label}</td>
-                  <td className="py-1.5 text-right font-medium tabular-nums">{r.value}</td>
+                  <td className="py-2 text-text-muted">{r.label}</td>
+                  <td className="py-2 text-right font-semibold text-text tabular-nums">{r.value}</td>
                 </tr>
               ))}
             </tbody>
@@ -90,10 +100,10 @@ interface TipProps {
 
 function Tip({ title, lines }: { title: string; lines: string[] }) {
   return (
-    <div className="rounded-lg border border-slate-700 bg-slate-950/95 px-3 py-2 text-xs shadow-lg">
-      <p className="font-semibold text-slate-100">{title}</p>
+    <div className="rounded-md border border-border bg-surface-2 px-3 py-2 text-sm shadow-float">
+      <p className="font-semibold text-text">{title}</p>
       {lines.map((l) => (
-        <p key={l} className="text-slate-300">
+        <p key={l} className="text-text-muted">
           {l}
         </p>
       ))}
@@ -131,7 +141,7 @@ export function HBarChart<T extends StatsCount>({
           type="number"
           allowDecimals={false}
           domain={domain ?? [0, 'auto']}
-          tick={{ fill: CHART.axisText, fontSize: 11 }}
+          tick={{ fill: CHART.axisText, fontSize: 12 }}
           tickFormatter={(n: number) => formatValue(n)}
           axisLine={false}
           tickLine={false}
@@ -192,14 +202,14 @@ export function TimelineChart({
         <XAxis
           dataKey="date"
           tickFormatter={formatDate}
-          tick={{ fill: CHART.axisText, fontSize: 11 }}
+          tick={{ fill: CHART.axisText, fontSize: 12 }}
           axisLine={{ stroke: CHART.grid }}
           tickLine={false}
           minTickGap={24}
         />
         <YAxis
           allowDecimals={false}
-          tick={{ fill: CHART.axisText, fontSize: 11 }}
+          tick={{ fill: CHART.axisText, fontSize: 12 }}
           axisLine={false}
           tickLine={false}
           tickFormatter={(n: number) => formatCount(n)}
@@ -223,7 +233,7 @@ export function TimelineChart({
           fill={CHART.series}
           fillOpacity={0.1}
           dot={false}
-          activeDot={{ r: 4, stroke: '#0f172a', strokeWidth: 2 }}
+          activeDot={{ r: 4, stroke: CHART.surface, strokeWidth: 2 }}
           isAnimationActive={false}
         />
       </AreaChart>

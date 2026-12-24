@@ -1,5 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { loginSchema, type LoginInput } from '@netstock/shared';
+import { AlertTriangle } from 'lucide-react';
 import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { Navigate, useLocation, useNavigate } from 'react-router';
@@ -37,16 +38,20 @@ export function LoginPage() {
   });
 
   return (
-    <main className="flex min-h-dvh items-center justify-center px-5">
+    <main className="flex min-h-dvh items-center justify-center px-4 py-10 sm:px-6">
       <div className="w-full max-w-sm">
-        <div className="mb-8 flex flex-col items-center gap-3 text-center">
+        <div className="mb-6 flex flex-col items-center gap-3 text-center">
           <img src="/favicon.svg" alt="" className="size-16" />
           <div>
-            <h1 className="text-2xl font-bold tracking-tight">NetStock</h1>
-            <p className="text-sm text-slate-400">Inventario de equipos del taller</p>
+            <h1 className="text-2xl font-bold tracking-tight text-text">NetStock</h1>
+            <p className="mt-1 text-sm text-text-muted">Inventario de equipos del taller</p>
           </div>
         </div>
-        <form onSubmit={submit} className="space-y-4" noValidate>
+        <form
+          onSubmit={submit}
+          className="space-y-4 rounded-lg border border-border bg-surface p-5 sm:p-6"
+          noValidate
+        >
           <Field label="Usuario" htmlFor="username" error={errors.username?.message}>
             <Input
               id="username"
@@ -67,14 +72,22 @@ export function LoginPage() {
             />
           </Field>
           {error && (
-            <p className="rounded-xl bg-red-500/10 px-3 py-2 text-sm text-red-300" role="alert">
+            <p
+              className="flex items-start gap-2 rounded-md border border-danger/40 bg-danger/10 px-3 py-2.5 text-sm text-danger"
+              role="alert"
+            >
+              <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
               {error}
             </p>
           )}
-          <Button type="submit" block loading={isSubmitting}>
+          <Button type="submit" size="lg" block loading={isSubmitting}>
             Entrar
           </Button>
-          {isSubmitting && <WakingHint />}
+          {isSubmitting && (
+            <div className="flex justify-center">
+              <WakingHint />
+            </div>
+          )}
         </form>
       </div>
     </main>

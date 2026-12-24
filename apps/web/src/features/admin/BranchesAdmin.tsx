@@ -1,9 +1,11 @@
 import { Plus } from 'lucide-react';
 import { useState, type FormEvent } from 'react';
 import { toast } from 'sonner';
-import { Button, Card, Input, Spinner } from '../../components/ui';
+import { Button, Card, Input, SkeletonRows } from '../../components/ui';
 import { ApiError } from '../../lib/api';
+import { cn } from '../../lib/format';
 import { useBranchMutations, useBranches } from '../../lib/queries';
+import { BRANCH_COLUMNS, ListHead } from './AdminList';
 import { DeleteButton, UsageNote } from './DeleteButton';
 
 export function BranchesAdmin() {
@@ -25,44 +27,57 @@ export function BranchesAdmin() {
   };
 
   return (
-    <Card className="space-y-3">
-      <h2 className="font-semibold">Sucursales</h2>
+    <Card className="space-y-4">
+      <h2 className="text-lg font-semibold">Sucursales</h2>
       {isLoading ? (
-        <Spinner />
+        <SkeletonRows rows={3} inset={false} />
       ) : (
-        <ul className="divide-y divide-slate-800">
-          {branches?.map((b) => (
-            <li key={b.id} className="flex items-center justify-between gap-2 py-2.5">
-              <span className="min-w-0">
-                <span className={b.active ? '' : 'text-slate-500 line-through'}>
-                  {b.name} <span className="font-mono text-xs text-slate-400">{b.code}</span>
+        <div>
+          <ListHead columns={BRANCH_COLUMNS} labels={['Nombre', 'Código', 'Acciones']} />
+          <ul className="divide-y divide-border">
+            {branches?.map((b) => (
+              <li
+                key={b.id}
+                className={cn(
+                  'flex items-center justify-between gap-2 py-3 lg:grid lg:gap-4',
+                  BRANCH_COLUMNS,
+                )}
+              >
+                <span className="min-w-0">
+                  <span className={b.active ? 'font-medium text-text' : 'text-text-subtle line-through'}>
+                    {b.name} <span className="serial text-xs text-text-muted lg:hidden">{b.code}</span>
+                  </span>
+                  <UsageNote usage={b.usage} className="block" />
                 </span>
-                <UsageNote usage={b.usage} className="block" />
-              </span>
-              <span className="flex shrink-0 items-center gap-1">
-                <DeleteButton
-                  usage={b.usage}
-                  question={`¿Borrar la sucursal ${b.name}?`}
-                  done={`Sucursal ${b.name} borrada`}
-                  onDelete={() => remove.mutateAsync(b.id)}
-                />
-                <Button
-                  variant="ghost"
-                  className="min-h-8 px-2 text-xs"
-                  onClick={() =>
-                    void update
-                      .mutateAsync({ id: b.id, active: !b.active })
-                      .catch((err: unknown) => toast.error(err instanceof ApiError ? err.message : 'Error'))
-                  }
-                >
-                  {b.active ? 'Desactivar' : 'Activar'}
-                </Button>
-              </span>
-            </li>
-          ))}
-        </ul>
+                <span className="serial hidden text-sm text-text-muted lg:block">{b.code}</span>
+                <span className="flex shrink-0 items-center gap-1 lg:justify-end">
+                  <DeleteButton
+                    usage={b.usage}
+                    question={`¿Borrar la sucursal ${b.name}?`}
+                    done={`Sucursal ${b.name} borrada`}
+                    onDelete={() => remove.mutateAsync(b.id)}
+                  />
+                  <Button
+                    variant="secondary"
+                    className="text-sm"
+                    onClick={() =>
+                      void update
+                        .mutateAsync({ id: b.id, active: !b.active })
+                        .catch((err: unknown) => toast.error(err instanceof ApiError ? err.message : 'Error'))
+                    }
+                  >
+                    {b.active ? 'Desactivar' : 'Activar'}
+                  </Button>
+                </span>
+              </li>
+            ))}
+          </ul>
+        </div>
       )}
-      <form onSubmit={submit} className="grid grid-cols-[1fr_6rem] gap-2 border-t border-slate-800 pt-3">
+      <form
+        onSubmit={submit}
+        className="grid grid-cols-[1fr_7rem] gap-2 border-t border-border pt-4 lg:grid-cols-[1fr_8rem_auto]"
+      >
         <Input
           aria-label="Nombre de la sucursal"
           placeholder="Nombre"
@@ -72,7 +87,7 @@ export function BranchesAdmin() {
         <Input
           aria-label="Código"
           placeholder="Código"
-          className="font-mono uppercase"
+          className="serial uppercase"
           maxLength={10}
           value={code}
           onChange={(e) => setCode(e.target.value)}
@@ -80,7 +95,7 @@ export function BranchesAdmin() {
         <Button
           type="submit"
           variant="secondary"
-          className="col-span-2"
+          className="col-span-2 lg:col-span-1"
           loading={create.isPending}
           disabled={!name.trim() || !code.trim()}
         >

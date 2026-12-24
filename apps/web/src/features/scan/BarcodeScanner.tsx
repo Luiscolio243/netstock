@@ -126,15 +126,18 @@ export function BarcodeScanner({
         'La cámara solo funciona con HTTPS (o en localhost). Abre la app desde una dirección https://.',
     }[state];
     return (
-      <div className="flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-2xl border border-slate-800 bg-slate-900 p-6 text-center">
-        <CameraOff className="size-8 text-slate-500" aria-hidden />
-        <p className="text-sm text-slate-300">{message}</p>
+      <div
+        className="flex aspect-[4/3] flex-col items-center justify-center gap-3 rounded-2xl border border-danger/40 bg-surface p-6 text-center"
+        role="alert"
+      >
+        <CameraOff className="size-8 text-danger" aria-hidden />
+        <p className="max-w-xs text-sm text-text">{message}</p>
       </div>
     );
   }
 
   return (
-    <div className="relative overflow-hidden rounded-2xl border border-slate-800 bg-black">
+    <div className="relative overflow-hidden rounded-2xl border border-border bg-black">
       <video
         ref={videoRef}
         className="aspect-[4/3] w-full object-cover"
@@ -142,23 +145,30 @@ export function BarcodeScanner({
         playsInline
         aria-label="Vista de la cámara"
       />
-      {/* Aim guide */}
-      <div className="pointer-events-none absolute inset-0 flex items-center justify-center">
-        <div className="h-1/3 w-4/5 rounded-xl border-2 border-brand-400/80 shadow-[0_0_0_9999px_rgba(0,0,0,0.35)]" />
+      {/* Aim guide: dimmed surroundings and brand corners */}
+      <div className="pointer-events-none absolute inset-0 flex items-center justify-center" aria-hidden>
+        <div className="relative h-1/3 w-4/5 rounded-lg shadow-[0_0_0_9999px_rgb(0_0_0/0.4)]">
+          <span className="absolute -top-0.5 -left-0.5 size-7 rounded-tl-lg border-t-[3px] border-l-[3px] border-brand" />
+          <span className="absolute -top-0.5 -right-0.5 size-7 rounded-tr-lg border-t-[3px] border-r-[3px] border-brand" />
+          <span className="absolute -bottom-0.5 -left-0.5 size-7 rounded-bl-lg border-b-[3px] border-l-[3px] border-brand" />
+          <span className="absolute -right-0.5 -bottom-0.5 size-7 rounded-br-lg border-r-[3px] border-b-[3px] border-brand" />
+        </div>
       </div>
-      <div className="absolute inset-x-0 bottom-0 flex items-center justify-between bg-gradient-to-t from-black/70 to-transparent p-3 text-xs text-slate-300">
-        <span>
+      <div className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-2 p-3">
+        <span className="rounded-sm bg-black/75 px-2 py-1 text-sm font-medium text-white" role="status">
           {state === 'starting'
             ? 'Iniciando cámara…'
             : paused
               ? 'En pausa'
               : 'Apunta a los códigos de la etiqueta'}
           {engine && (
-            <span className="ml-2 opacity-60">({engine === 'native' ? 'lector nativo' : 'ZXing'})</span>
+            <span className="ml-2 text-xs font-normal text-white/75">
+              ({engine === 'native' ? 'lector nativo' : 'ZXing'})
+            </span>
           )}
         </span>
         {torchAvailable && (
-          <Button variant="ghost" className="min-h-9 px-2" onClick={toggleTorch} aria-label="Linterna">
+          <Button variant="secondary" size="icon" onClick={toggleTorch} aria-label="Linterna">
             {torchOn ? <FlashlightOff className="size-5" /> : <Flashlight className="size-5" />}
           </Button>
         )}

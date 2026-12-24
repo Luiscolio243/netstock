@@ -28,16 +28,10 @@ export function AdminPage() {
   return (
     <div>
       <PageHeader title="Administración" />
+      {/* One scrollable row of tabs on phones instead of a 3 × 2 grid. */}
       <div
         role="tablist"
-        className={cn(
-          'mb-4 grid gap-1 rounded-xl bg-slate-900 p-1',
-          tabs.length > 5
-            ? 'grid-cols-3 sm:grid-cols-6'
-            : tabs.length > 4
-              ? 'grid-cols-3 sm:grid-cols-5'
-              : 'grid-cols-4',
-        )}
+        className="-mx-4 mb-4 flex gap-1 overflow-x-auto border-b border-border px-4 [scrollbar-width:none] sm:mx-0 sm:mb-6 sm:px-0 [&::-webkit-scrollbar]:hidden"
       >
         {tabs.map((t) => (
           <button
@@ -46,8 +40,11 @@ export function AdminPage() {
             aria-selected={tab === t.id}
             onClick={() => setTab(t.id)}
             className={cn(
-              'rounded-lg py-2 text-sm font-medium transition',
-              tab === t.id ? 'bg-slate-700 text-white' : 'text-slate-400 hover:text-slate-200',
+              'relative inline-flex min-h-11 shrink-0 items-center rounded-t-md px-4 text-sm font-medium whitespace-nowrap transition-colors focus-visible:-outline-offset-2',
+              'after:absolute after:inset-x-2 after:bottom-0 after:h-0.5 after:rounded-full',
+              tab === t.id
+                ? 'text-brand after:bg-brand'
+                : 'text-text-muted after:bg-transparent hover:bg-surface-2 hover:text-text',
             )}
           >
             {t.label}

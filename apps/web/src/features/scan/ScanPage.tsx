@@ -81,58 +81,71 @@ export function ScanPage() {
       <BarcodeScanner onCode={addCode} resetKey={resetKey} paused={busy || aiBusy} />
 
       <Card className="space-y-3">
-        <div className="flex items-center justify-between">
-          <h2 className="flex items-center gap-2 font-semibold">
-            <ScanLine className="size-4 text-brand-400" aria-hidden /> Códigos leídos
-            <span className="rounded-full bg-slate-800 px-2 text-xs text-slate-400">{codes.length}</span>
+        <div className="flex min-h-11 items-center justify-between gap-2">
+          <h2 className="flex items-center gap-2 text-base font-semibold">
+            <ScanLine className="size-5 text-brand" aria-hidden /> Códigos leídos
+            <span className="rounded-sm bg-surface-3 px-2 py-0.5 text-xs font-semibold text-text-muted tabular-nums">
+              {codes.length}
+            </span>
           </h2>
           {codes.length > 0 && (
-            <Button variant="ghost" className="min-h-9 px-2 text-sm" onClick={reset}>
+            <Button variant="ghost" className="text-sm" onClick={reset}>
               <RotateCcw className="size-4" aria-hidden /> Limpiar
             </Button>
           )}
         </div>
 
         {codes.length === 0 ? (
-          <p className="text-sm text-slate-400">
+          <p className="rounded-md border border-dashed border-border px-3 py-4 text-sm text-text-muted">
             Aún no hay códigos. Acerca la etiqueta a la cámara; las ONU suelen traer S/N, MAC y GPON SN.
           </p>
         ) : (
           <ul className="space-y-2">
             {codes.map((code, i) => (
-              <li key={code.value} className="flex items-center gap-2">
-                <code className="min-w-0 flex-1 truncate rounded-lg bg-slate-950 px-2.5 py-2 font-mono text-sm">
+              <li
+                key={code.value}
+                className="flex flex-col gap-2 rounded-md bg-surface-2 p-2 min-[400px]:flex-row min-[400px]:items-center"
+              >
+                <code className="serial block min-w-0 px-1.5 text-base font-semibold break-all text-text min-[400px]:flex-1 min-[400px]:truncate min-[400px]:break-normal">
                   {code.value}
                 </code>
-                <Select
-                  aria-label={`Tipo del código ${code.value}`}
-                  className="w-40 shrink-0 py-2 text-sm"
-                  value={code.role}
-                  onChange={(e) =>
-                    setCodes((prev) => assignRole(prev, i, e.target.value as ScannedCode['role']))
-                  }
-                >
-                  {ROLE_OPTIONS.map((o) => (
-                    <option key={o.value} value={o.value}>
-                      {o.label}
-                    </option>
-                  ))}
-                </Select>
-                <button
-                  type="button"
-                  className="rounded-lg p-2 text-slate-500 hover:bg-slate-800 hover:text-slate-200"
-                  aria-label={`Quitar ${code.value}`}
-                  onClick={() => setCodes((prev) => prev.filter((_, j) => j !== i))}
-                >
-                  <X className="size-4" />
-                </button>
+                <div className="flex items-center gap-2">
+                  <Select
+                    aria-label={`Tipo del código ${code.value}`}
+                    className="flex-1 min-[400px]:w-44 min-[400px]:flex-none"
+                    value={code.role}
+                    onChange={(e) =>
+                      setCodes((prev) => assignRole(prev, i, e.target.value as ScannedCode['role']))
+                    }
+                  >
+                    {ROLE_OPTIONS.map((o) => (
+                      <option key={o.value} value={o.value}>
+                        {o.label}
+                      </option>
+                    ))}
+                  </Select>
+                  <Button
+                    variant="ghost"
+                    size="icon"
+                    aria-label={`Quitar ${code.value}`}
+                    onClick={() => setCodes((prev) => prev.filter((_, j) => j !== i))}
+                  >
+                    <X className="size-5" />
+                  </Button>
+                </div>
               </li>
             ))}
           </ul>
         )}
 
-        <Button block disabled={!prefill} loading={busy} onClick={() => prefill && proceed(prefill)}>
-          {prefill ? `Continuar con ${prefill.serial}` : 'Falta el S/N'}
+        <Button
+          size="lg"
+          block
+          disabled={!prefill}
+          loading={busy}
+          onClick={() => prefill && proceed(prefill)}
+        >
+          <span className="truncate">{prefill ? `Continuar con ${prefill.serial}` : 'Falta el S/N'}</span>
         </Button>
       </Card>
 
@@ -143,10 +156,10 @@ export function ScanPage() {
         <form onSubmit={submitManual} className="space-y-2">
           <label
             htmlFor="manual-serial"
-            className="flex items-center gap-2 text-sm font-medium text-slate-300"
+            className="flex items-start gap-2 text-sm font-medium text-text-muted"
           >
-            <Keyboard className="size-4" aria-hidden /> ¿La etiqueta no tiene código o no se lee? Escribe el
-            S/N
+            <Keyboard className="mt-0.5 size-4 shrink-0" aria-hidden /> ¿La etiqueta no tiene código o no se
+            lee? Escribe el S/N
           </label>
           <div className="flex gap-2">
             <Input
@@ -157,7 +170,7 @@ export function ScanPage() {
               autoCapitalize="characters"
               autoCorrect="off"
               spellCheck={false}
-              className="font-mono uppercase"
+              className="serial uppercase"
             />
             <Button type="submit" variant="secondary" loading={busy}>
               Buscar

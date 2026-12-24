@@ -10,8 +10,8 @@ import {
 } from 'lucide-react';
 import { useState, type ReactNode } from 'react';
 import { toast } from 'sonner';
+import { buttonClass } from '../../components/button-styles';
 import { Button, Card, Field, Input } from '../../components/ui';
-import { cn } from '../../lib/format';
 import {
   buildRegisterReg,
   buildUnregisterReg,
@@ -48,25 +48,15 @@ function LaunchButton({
   children: ReactNode;
   primary?: boolean;
 }) {
-  const base =
-    'inline-flex min-h-11 shrink-0 items-center justify-center gap-2 rounded-xl px-4 py-2.5 text-sm font-semibold transition';
+  const look = buttonClass({ variant: primary ? 'primary' : 'secondary', className: 'shrink-0 text-sm' });
   if (!isWindows)
     return (
-      <span className={cn(base, 'cursor-not-allowed border border-slate-800 text-slate-600')} aria-disabled>
+      <span className={look} aria-disabled>
         <Icon className="size-4" aria-hidden /> {children}
       </span>
     );
   return (
-    <a
-      href={lhgUrl(action)}
-      className={cn(
-        base,
-        'focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-brand-400',
-        primary
-          ? 'bg-brand-500 text-slate-950 hover:bg-brand-400'
-          : 'border border-slate-700 bg-slate-800 text-slate-100 hover:bg-slate-700',
-      )}
-    >
+    <a href={lhgUrl(action)} className={look}>
       <Icon className="size-4" aria-hidden /> {children}
     </a>
   );
@@ -74,15 +64,17 @@ function LaunchButton({
 
 function Steps({ children }: { children: ReactNode }) {
   return (
-    <ol className="list-decimal space-y-2.5 pl-5 text-sm text-slate-300 marker:text-slate-500">{children}</ol>
+    <ol className="max-w-prose list-decimal space-y-3 pl-5 text-sm text-text-muted marker:font-semibold marker:text-text-subtle [&_strong]:font-semibold [&_strong]:text-text">
+      {children}
+    </ol>
   );
 }
 
 function Section({ icon: Icon, title, children }: { icon: typeof Play; title: string; children: ReactNode }) {
   return (
-    <Card className="space-y-3">
-      <h2 className="flex items-center gap-2 font-semibold">
-        <Icon className="size-4 text-brand-400" aria-hidden /> {title}
+    <Card className="space-y-4">
+      <h2 className="flex items-center gap-2 text-lg font-semibold">
+        <Icon className="size-5 text-brand" aria-hidden /> {title}
       </h2>
       {children}
     </Card>
@@ -90,7 +82,9 @@ function Section({ icon: Icon, title, children }: { icon: typeof Play; title: st
 }
 
 const Code = ({ children }: { children: ReactNode }) => (
-  <span className="rounded bg-slate-950 px-1 font-mono text-xs text-slate-200">{children}</span>
+  <span className="serial rounded-sm border border-border bg-surface-2 px-1 text-xs text-text">
+    {children}
+  </span>
 );
 
 /**
@@ -110,14 +104,14 @@ export function LhgCaptureAdmin() {
 
   return (
     <div className="space-y-4">
-      <Card className="space-y-3">
-        <p className="text-sm text-slate-300">
+      <Card className="space-y-4">
+        <p className="max-w-prose text-sm text-text-muted [&_strong]:font-semibold [&_strong]:text-text">
           El programa de captura lee el número de serie de los MikroTik que conectas al cable y lo guarda en
           el Excel <Code>Recuperación de equipos de red.xlsx</Code>, una hoja por modelo. Después ese Excel se
           sube aquí en la pestaña <strong>Importar</strong>.
         </p>
         {!isWindows && (
-          <p className="flex gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-sm text-amber-200">
+          <p className="flex gap-2 rounded-md border border-warn/40 bg-warn/10 p-3 text-sm text-warn">
             <TriangleAlert className="mt-0.5 size-4 shrink-0" aria-hidden />
             Los botones solo funcionan en la laptop con Windows donde está el programa. Desde aquí puedes leer
             los pasos.
@@ -132,7 +126,7 @@ export function LhgCaptureAdmin() {
           </LaunchButton>
         </div>
         {isWindows && (
-          <p className="text-xs text-slate-500">
+          <p className="text-xs text-text-subtle">
             Si un botón no hace nada, falta el paso 2 de "Preparar la laptop" (o cambiaste la carpeta de
             lugar).
           </p>
@@ -157,7 +151,7 @@ export function LhgCaptureAdmin() {
                 onChange={(e) => setFolder(e.target.value)}
                 invalid={!normalized}
                 spellCheck={false}
-                className="font-mono text-sm"
+                className="serial"
               />
             </Field>
           </li>
@@ -278,7 +272,7 @@ export function LhgCaptureAdmin() {
       </Section>
 
       <Section icon={TriangleAlert} title="Si algo falla">
-        <dl className="space-y-2.5 text-sm">
+        <dl className="max-w-prose space-y-3 text-sm">
           {[
             ['"No encuentro el adaptador"', 'Conéctalo o ponle la IP fija; el programa espera y sigue solo.'],
             ['No detecta la LHG', 'Espera a que arranque (30 a 45 s) y revisa el cable y el PoE.'],
@@ -297,15 +291,15 @@ export function LhgCaptureAdmin() {
             ],
           ].map(([problem, fix]) => (
             <div key={problem}>
-              <dt className="font-medium text-slate-200">{problem}</dt>
-              <dd className="text-slate-400">{fix}</dd>
+              <dt className="font-medium text-text">{problem}</dt>
+              <dd className="text-text-muted">{fix}</dd>
             </div>
           ))}
         </dl>
         {isWindows && (
           <Button
             variant="ghost"
-            className="min-h-8 px-2 text-xs"
+            className="text-sm"
             onClick={() => downloadReg('quitar-botones-captura-lhg.reg', buildUnregisterReg())}
           >
             Quitar los botones de esta laptop

@@ -43,8 +43,9 @@ export function DeleteButton({
 
   return (
     <Button
-      variant="ghost"
-      className={cn('min-h-8 px-2 text-xs text-red-300 hover:bg-red-500/10 hover:text-red-200', className)}
+      variant="danger-ghost"
+      size={iconOnly ? 'icon' : 'md'}
+      className={cn(!iconOnly && 'text-sm', className)}
       onClick={() => void run()}
       aria-label={iconOnly ? question.replace(/^¿|\?$/g, '') : undefined}
       title={iconOnly ? label : undefined}
@@ -58,5 +59,7 @@ export function DeleteButton({
 /** "54 equipos y 2 usuarios" or "Sin uso", under the name of a branch, user, brand or model. */
 export function UsageNote({ usage, className }: { usage: UsageDto | undefined; className?: string }) {
   if (!usage) return null;
-  return <span className={cn('text-xs text-slate-500', className)}>{describeUsage(usage) ?? 'Sin uso'}</span>;
+  return (
+    <span className={cn('text-xs text-text-subtle', className)}>{describeUsage(usage) ?? 'Sin uso'}</span>
+  );
 }

@@ -1,4 +1,4 @@
-import { Sparkles } from 'lucide-react';
+import { Loader2, Sparkles } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { toast } from 'sonner';
 import { Button, Card } from '../../components/ui';
@@ -44,19 +44,25 @@ export function AiLabelReader({ disabled, onBusyChange, onRead }: Props) {
   };
 
   return (
-    <Card className="space-y-2">
-      <p className="flex items-center gap-2 text-sm font-medium text-slate-300">
-        <Sparkles className="size-4 text-amber-300" aria-hidden /> ¿El código de barras no se lee? Toma una
-        foto de la etiqueta y la IA llena el formulario.
+    <Card className="space-y-3">
+      <p className="flex items-start gap-2 text-sm font-medium text-text-muted">
+        <Sparkles className="mt-0.5 size-4 shrink-0 text-brand" aria-hidden /> ¿El código de barras no se lee?
+        Toma una foto de la etiqueta y la IA llena el formulario.
       </p>
+      {/* No `loading` prop: the button text itself says it is reading, next to the spinner. */}
       <Button
         block
         variant="secondary"
-        loading={busy}
-        disabled={disabled}
+        disabled={disabled || busy}
+        aria-busy={busy || undefined}
         onClick={() => input.current?.click()}
       >
-        <Sparkles className="size-4" aria-hidden /> {busy ? 'Leyendo etiqueta…' : 'Leer con IA'}
+        {busy ? (
+          <Loader2 className="size-5 animate-spin" aria-hidden />
+        ) : (
+          <Sparkles className="size-4" aria-hidden />
+        )}{' '}
+        {busy ? 'Leyendo etiqueta…' : 'Leer con IA'}
       </Button>
       <input
         ref={input}
@@ -72,7 +78,7 @@ export function AiLabelReader({ disabled, onBusyChange, onRead }: Props) {
           if (file) void read(file);
         }}
       />
-      <p className="text-xs text-slate-500">
+      <p className="text-xs text-text-subtle">
         Revisa siempre los datos: los campos en amarillo son los que la IA no pudo leer con seguridad.
       </p>
     </Card>

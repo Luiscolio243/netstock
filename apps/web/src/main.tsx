@@ -23,7 +23,23 @@ createRoot(document.getElementById('root')!).render(
     <QueryClientProvider client={queryClient}>
       <AuthProvider>
         <App />
-        <Toaster theme="dark" position="top-center" richColors closeButton />
+        <Toaster
+          theme="dark"
+          position="top-center"
+          closeButton
+          toastOptions={{
+            // Surfaces from the design tokens; the type only tints the icon (and the error border).
+            classNames: {
+              toast: 'bg-surface-2! border-border! text-text! rounded-lg! shadow-float!',
+              description: 'text-text-muted!',
+              closeButton: 'bg-surface-3! border-border! text-text-muted! hover:text-text!',
+              success: '[&_[data-icon]]:text-success',
+              error: 'border-danger/50! [&_[data-icon]]:text-danger',
+              warning: '[&_[data-icon]]:text-warn',
+              info: '[&_[data-icon]]:text-brand',
+            },
+          }}
+        />
       </AuthProvider>
     </QueryClientProvider>
   </StrictMode>,

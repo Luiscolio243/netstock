@@ -1,7 +1,8 @@
-import { EVENT_LABELS, STATUS_LABELS, type DeviceEventDto, type DeviceStatus } from '@netstock/shared';
+import { EVENT_LABELS, type DeviceEventDto, type DeviceStatus } from '@netstock/shared';
 import { ArrowRight, CircleDot, Eye, Pencil, PlusCircle, RadioTower } from 'lucide-react';
-import { SourceBadge } from '../../components/ui';
-import { formatDateTime } from '../../lib/format';
+import { STATUS_STYLES } from '../../components/status-colors';
+import { SourceBadge, StatusBadge } from '../../components/ui';
+import { cn, formatDateTime } from '../../lib/format';
 
 const FIELD_LABELS: Record<string, string> = {
   serial: 'S/N',
@@ -37,52 +38,67 @@ function describeValue(value: unknown, names?: Record<string, string>): string {
   return String(value);
 }
 
+/** Dot color of an event: the status it left the device in, or neutral for data changes and re-checks. */
+function eventTone(event: DeviceEventDto) {
+  const status = event.toStatus as DeviceStatus | null | undefined;
+  if ((event.type === 'STATUS_CHANGED' || event.type === 'CREATED') && status && STATUS_STYLES[status])
+    return STATUS_STYLES[status];
+  return null;
+}
+
 /** Timeline of everything that happened to a device: who, when and what changed. */
 export function DeviceHistory({ events }: { events: DeviceEventDto[] }) {
   return (
-    <ol className="relative space-y-4 border-l border-slate-800 pl-5">
+    <ol className="relative ml-3 space-y-5 border-l border-border pl-6">
       {events.map((event) => {
         const Icon = event.source === 'AGENT' ? RadioTower : ICONS[event.type];
         const who = event.actor?.name ?? actorText(event.actorLabel) ?? 'Sistema';
         const changes = Object.entries(event.changes ?? {});
+        const tone = eventTone(event);
         return (
           <li key={event.id} className="relative">
-            <span className="absolute -left-[29px] flex size-6 items-center justify-center rounded-full border border-slate-700 bg-slate-900">
-              <Icon className="size-3.5 text-brand-400" aria-hidden />
+            <span
+              className={cn(
+                'absolute top-0 -left-[37px] flex size-6 items-center justify-center rounded-full border bg-surface',
+                tone ? tone.border : 'border-border-field',
+              )}
+            >
+              <Icon className={cn('size-3.5', tone ? tone.text : 'text-text-muted')} aria-hidden />
             </span>
-            <p className="text-sm font-semibold text-slate-100">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1 text-sm font-semibold text-text">
               {EVENT_LABELS[event.type]}
               {event.type === 'STATUS_CHANGED' && event.fromStatus && event.toStatus && (
-                <span className="ml-1 font-normal text-slate-300">
-                  {STATUS_LABELS[event.fromStatus as DeviceStatus]} <ArrowRight className="inline size-3" />{' '}
-                  {STATUS_LABELS[event.toStatus as DeviceStatus]}
+                <span className="inline-flex flex-wrap items-center gap-1.5 font-normal">
+                  <StatusBadge status={event.fromStatus as DeviceStatus} size="sm" />
+                  <ArrowRight className="size-3.5 text-text-subtle" aria-hidden />
+                  <StatusBadge status={event.toStatus as DeviceStatus} size="sm" />
                 </span>
               )}
               {event.type === 'CREATED' && event.toStatus && (
-                <span className="ml-1 font-normal text-slate-300">como {STATUS_LABELS[event.toStatus]}</span>
+                <span className="inline-flex items-center gap-1.5 font-normal text-text-muted">
+                  como <StatusBadge status={event.toStatus} size="sm" />
+                </span>
               )}
-            </p>
-            <p className="flex flex-wrap items-center gap-x-1.5 gap-y-1 text-xs text-slate-500">
+            </div>
+            <p className="mt-1 flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-text-subtle">
               <span>
                 {formatDateTime(event.createdAt)} · {who}
               </span>
               <SourceBadge source={event.source} />
             </p>
             {changes.length > 0 && (
-              <ul className="mt-1 space-y-0.5 text-xs text-slate-400">
+              <ul className="mt-1.5 space-y-0.5 text-xs text-text-muted">
                 {changes.map(([field, [before, after]]) => (
                   <li key={field}>
                     {FIELD_LABELS[field] ?? field}:{' '}
                     <span className="line-through opacity-70">{describeValue(before, event.names)}</span> →{' '}
-                    <span className="text-slate-200">{describeValue(after, event.names)}</span>
+                    <span className="text-text">{describeValue(after, event.names)}</span>
                   </li>
                 ))}
               </ul>
             )}
             {event.notes && (
-              <p className="mt-1 rounded-lg bg-slate-900 px-2.5 py-1.5 text-sm text-slate-300">
-                {event.notes}
-              </p>
+              <p className="mt-2 rounded-md bg-surface-2 px-3 py-2 text-sm text-text">{event.notes}</p>
             )}
           </li>
         );

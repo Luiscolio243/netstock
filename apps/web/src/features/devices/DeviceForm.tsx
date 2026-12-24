@@ -6,7 +6,7 @@ import {
   type CreateDeviceData,
   type CreateDeviceInput,
 } from '@netstock/shared';
-import { Camera, ImageOff, Plus, Sparkles, Trash2 } from 'lucide-react';
+import { AlertTriangle, Camera, ImageOff, Plus, Sparkles, Trash2 } from 'lucide-react';
 import { useEffect, useMemo, useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { StatusPicker } from '../../components/StatusPicker';
@@ -41,9 +41,9 @@ const REVIEW_LABELS: Record<ReviewField, string> = {
   mac: 'MAC',
   gponSn: 'GPON SN',
 };
-const REVIEW_HINT = '⚠ La IA no está segura de este valor: compáralo con la etiqueta.';
+const REVIEW_HINT = 'La IA no está segura de este valor: compáralo con la etiqueta.';
 const aiReadHint = (read: string | null | undefined, what: string) =>
-  read ? `⚠ La IA leyó "${read}"` : `⚠ La IA no encontró ${what}`;
+  read ? `La IA leyó "${read}"` : `La IA no encontró ${what}`;
 
 type ExtraRow = { key: string; value: string };
 
@@ -142,7 +142,7 @@ export function DeviceForm({
       {pending.length > 0 && (
         <div
           role="status"
-          className="flex gap-2 rounded-2xl border border-amber-400/40 bg-amber-400/10 p-3 text-sm text-amber-200"
+          className="flex gap-2 rounded-lg border border-dashed border-warn bg-warn/10 p-3 text-sm text-warn"
         >
           <Sparkles className="mt-0.5 size-4 shrink-0" aria-hidden />
           <p>
@@ -152,6 +152,7 @@ export function DeviceForm({
         </div>
       )}
       <Card className="space-y-4">
+        <h2 className="text-base font-semibold text-text">Identificación</h2>
         <div className="grid grid-cols-2 gap-3">
           <Field
             label="Marca"
@@ -206,14 +207,17 @@ export function DeviceForm({
           error={errors.serial?.message}
           warning={needsReview('serial') ? REVIEW_HINT : undefined}
           hint={
-            serialLooksOff
-              ? `⚠ No coincide con el formato habitual de ${brand?.name}. Verifícalo.`
-              : undefined
+            serialLooksOff ? (
+              <span className="flex items-start gap-1.5 text-sm text-warn">
+                <AlertTriangle className="mt-0.5 size-4 shrink-0" aria-hidden />
+                No coincide con el formato habitual de {brand?.name}. Verifícalo.
+              </span>
+            ) : undefined
           }
         >
           <Input
             id="serial"
-            className="font-mono uppercase"
+            className="serial uppercase"
             autoCapitalize="characters"
             autoCorrect="off"
             spellCheck={false}
@@ -232,7 +236,7 @@ export function DeviceForm({
           >
             <Input
               id="mac"
-              className="font-mono uppercase"
+              className="serial uppercase"
               placeholder="AA:BB:CC:DD:EE:FF"
               autoCapitalize="characters"
               autoCorrect="off"
@@ -250,7 +254,7 @@ export function DeviceForm({
           >
             <Input
               id="gponSn"
-              className="font-mono uppercase"
+              className="serial uppercase"
               autoCapitalize="characters"
               autoCorrect="off"
               spellCheck={false}
@@ -262,11 +266,11 @@ export function DeviceForm({
 
         <div className="space-y-2">
           <div className="flex items-center justify-between">
-            <span className="text-sm font-medium text-slate-300">Otros identificadores</span>
+            <span className="text-sm font-medium text-text-muted">Otros identificadores</span>
             <Button
               type="button"
               variant="ghost"
-              className="min-h-8 px-2 text-sm"
+              className="text-sm"
               onClick={() => setExtras((rows) => [...rows, { key: '', value: '' }])}
               disabled={extras.length >= 10}
             >
@@ -278,7 +282,7 @@ export function DeviceForm({
               <Input
                 aria-label="Nombre del identificador"
                 placeholder="Ej. Device ID"
-                className="w-2/5"
+                className="max-w-[40%]"
                 value={row.key}
                 onChange={(e) =>
                   setExtras((rows) => rows.map((r, j) => (j === i ? { ...r, key: e.target.value } : r)))
@@ -286,26 +290,28 @@ export function DeviceForm({
               />
               <Input
                 aria-label="Valor del identificador"
-                className="flex-1 font-mono"
+                className="serial flex-1"
                 value={row.value}
                 onChange={(e) =>
                   setExtras((rows) => rows.map((r, j) => (j === i ? { ...r, value: e.target.value } : r)))
                 }
               />
-              <button
+              <Button
                 type="button"
-                className="rounded-lg p-2 text-slate-500 hover:bg-slate-800 hover:text-red-300"
+                variant="danger-ghost"
+                size="icon"
                 aria-label="Quitar identificador"
                 onClick={() => setExtras((rows) => rows.filter((_, j) => j !== i))}
               >
                 <Trash2 className="size-4" />
-              </button>
+              </Button>
             </div>
           ))}
         </div>
       </Card>
 
-      <Card className="space-y-3">
+      <Card className="space-y-4">
+        <h2 className="text-base font-semibold text-text">Estado y sucursal</h2>
         <Field label="Sucursal" htmlFor="branchId">
           <Select id="branchId" {...register('branchId')}>
             {branches
@@ -331,56 +337,61 @@ export function DeviceForm({
             {...register('notes')}
           />
         </Field>
-
-        {allowPhoto && (
-          <div className="space-y-2">
-            <span className="text-sm font-medium text-slate-300">Foto (opcional)</span>
-            {photoPreview ? (
-              <div className="relative">
-                <img
-                  src={photoPreview}
-                  alt={photoIsLabel ? 'Foto de la etiqueta' : 'Vista previa'}
-                  className={`max-h-60 w-full rounded-xl object-cover ${photoIsLabel && !attachPhoto ? 'opacity-40' : ''}`}
-                />
-                <Button
-                  type="button"
-                  variant="secondary"
-                  className="absolute top-2 right-2 min-h-9 px-2"
-                  onClick={() => setPhoto(null)}
-                >
-                  <ImageOff className="size-4" aria-hidden /> Quitar
-                </Button>
-                {photoIsLabel && (
-                  <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-slate-300">
-                    <input
-                      type="checkbox"
-                      className="size-5 accent-brand-500"
-                      checked={attachPhoto}
-                      onChange={(e) => setAttachPhoto(e.target.checked)}
-                    />
-                    Adjuntar esta foto de la etiqueta al equipo
-                  </label>
-                )}
-              </div>
-            ) : (
-              <label className="flex min-h-12 cursor-pointer items-center justify-center gap-2 rounded-xl border border-dashed border-slate-700 text-sm text-slate-300 hover:border-slate-500">
-                <Camera className="size-5" aria-hidden /> Tomar o elegir foto
-                <input
-                  type="file"
-                  accept="image/*"
-                  capture="environment"
-                  className="sr-only"
-                  onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
-                />
-              </label>
-            )}
-          </div>
-        )}
       </Card>
 
-      <Button type="submit" block loading={isSubmitting}>
-        {submitLabel}
-      </Button>
+      {allowPhoto && (
+        <Card className="space-y-3">
+          <h2 className="text-base font-semibold text-text">
+            Foto <span className="text-sm font-normal text-text-muted">(opcional)</span>
+          </h2>
+          {photoPreview ? (
+            <div className="relative">
+              <img
+                src={photoPreview}
+                alt={photoIsLabel ? 'Foto de la etiqueta' : 'Vista previa'}
+                className={`max-h-60 w-full rounded-md bg-surface-2 object-cover ${photoIsLabel && !attachPhoto ? 'opacity-40' : ''}`}
+              />
+              <Button
+                type="button"
+                variant="secondary"
+                className="absolute top-2 right-2 text-sm"
+                onClick={() => setPhoto(null)}
+              >
+                <ImageOff className="size-4" aria-hidden /> Quitar
+              </Button>
+              {photoIsLabel && (
+                <label className="mt-2 flex min-h-11 cursor-pointer items-center gap-3 text-sm text-text">
+                  <input
+                    type="checkbox"
+                    className="size-5 accent-brand"
+                    checked={attachPhoto}
+                    onChange={(e) => setAttachPhoto(e.target.checked)}
+                  />
+                  Adjuntar esta foto de la etiqueta al equipo
+                </label>
+              )}
+            </div>
+          ) : (
+            <label className="flex min-h-14 cursor-pointer items-center justify-center gap-2 rounded-md border border-dashed border-border-field text-sm font-medium text-text-muted transition-colors hover:border-brand hover:text-text has-[:focus-visible]:outline-2 has-[:focus-visible]:outline-offset-2 has-[:focus-visible]:outline-brand">
+              <Camera className="size-5" aria-hidden /> Tomar o elegir foto
+              <input
+                type="file"
+                accept="image/*"
+                capture="environment"
+                className="sr-only"
+                onChange={(e) => setPhoto(e.target.files?.[0] ?? null)}
+              />
+            </label>
+          )}
+        </Card>
+      )}
+
+      {/* On phones the save button stays in view, right above the tab bar. */}
+      <div className="bottom-above-nav sticky z-10 -mx-4 border-t border-border bg-bg/95 px-4 py-3 backdrop-blur sm:static sm:mx-0 sm:border-0 sm:bg-transparent sm:p-0 sm:backdrop-blur-none">
+        <Button type="submit" size="lg" block loading={isSubmitting}>
+          {submitLabel}
+        </Button>
+      </div>
     </form>
   );
 }
